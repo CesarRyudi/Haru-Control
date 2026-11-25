@@ -3,43 +3,56 @@
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: radial-gradient(circle at top, #DDF6F6 0%, #F4FAFA 55%, #FDF8EE 100%);
   padding: 20px;
 }
 
 .pin-login-card {
-  background: white;
-  padding: 40px 32px;
-  border-radius: 20px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.15);
-  max-width: 420px;
+  background: var(--haru-surface, #FFFFFF);
+  padding: 36px 28px;
+  border-radius: 22px;
+  border: 1px solid var(--haru-border, #CAE5E6);
+  box-shadow: 0 18px 44px rgba(42, 23, 14, 0.1), 0 4px 12px rgba(22, 131, 141, 0.08);
+  max-width: 400px;
   width: 100%;
   text-align: center;
-  animation: fadeIn 0.3s ease-in-out;
+  animation: fadeIn 0.25s ease-out;
+}
+
+.pin-mascot-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--haru-accent-soft, #DCF5F5);
+  box-shadow: 0 6px 20px rgba(120, 216, 216, 0.35);
+  margin-bottom: 14px;
 }
 
 .pin-login-card h1 {
-  font-size: 30px;
-  margin-bottom: 6px;
-  color: #1e293b;
-  font-weight: 700;
+  font-size: 28px;
+  margin-bottom: 4px;
+  color: var(--haru-text, #2A170E);
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .pin-login-card h2 {
-  font-size: 24px;
-  margin-bottom: 12px;
-  color: #1e293b;
-  font-weight: 600;
+  font-size: 22px;
+  margin-bottom: 10px;
+  color: var(--haru-text, #2A170E);
+  font-weight: 700;
 }
 
 .pin-login-card .subtitle {
-  color: #64748b;
+  color: var(--haru-text-2, #5D4A40);
   margin-bottom: 24px;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .biometric-quick-login {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .btn-biometric-login {
@@ -48,22 +61,22 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  color: white;
+  background: var(--haru-primary, #3469A6);
+  color: var(--haru-primary-fg, #FFFFFF);
   border: none;
-  padding: 16px;
-  border-radius: 12px;
-  font-size: 16px;
-  font-weight: 600;
+  padding: 14px 16px;
+  border-radius: var(--haru-radius-btn, 10px);
+  font-size: 15px;
+  font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
-  transition: all 0.2s ease;
+  box-shadow: 0 4px 14px rgba(52, 105, 166, 0.28);
+  transition: all 0.18s ease;
 }
 
 .btn-biometric-login:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(79, 70, 229, 0.45);
-  background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+  box-shadow: 0 6px 18px rgba(52, 105, 166, 0.36);
+  background: var(--haru-primary-hover, #295589);
 }
 
 .btn-biometric-login:active:not(:disabled) {
@@ -71,92 +84,95 @@
 }
 
 .btn-icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .auth-divider {
   display: flex;
   align-items: center;
   text-align: center;
-  margin: 20px 0 10px 0;
-  color: #94a3b8;
-  font-size: 13px;
+  margin: 18px 0 12px 0;
+  color: var(--haru-text-muted, #84746B);
+  font-size: 12.5px;
 }
 
 .auth-divider::before,
 .auth-divider::after {
   content: "";
   flex: 1;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--haru-border, #CAE5E6);
 }
 
 .auth-divider span {
   padding: 0 12px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .pin-login form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .pin-input {
-  font-size: 32px;
+  font-size: 30px;
+  font-weight: 700;
   text-align: center;
-  padding: 14px;
-  border: 2px solid #e2e8f0;
-  border-radius: 12px;
+  padding: 13px;
+  border: 1.5px solid var(--haru-border, #CAE5E6);
+  border-radius: var(--haru-radius-input, 10px);
   letter-spacing: 12px;
-  background-color: #f8fafc;
-  color: #1e293b;
-  transition: all 0.2s ease;
+  background-color: var(--haru-surface-subtle, #F8FCFC);
+  color: var(--haru-text, #2A170E);
+  transition: all 0.18s ease;
 }
 
 .pin-input:focus {
   outline: none;
-  border-color: #667eea;
-  background-color: #ffffff;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+  border-color: var(--haru-primary, #3469A6);
+  background-color: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(52, 105, 166, 0.16);
 }
 
 .btn-pin-submit {
-  background: #667eea;
-  color: white;
+  background: var(--haru-primary, #3469A6);
+  color: var(--haru-primary-fg, #FFFFFF);
   border: none;
-  padding: 15px;
-  border-radius: 12px;
-  font-size: 16px;
-  font-weight: 600;
+  padding: 14px;
+  border-radius: var(--haru-radius-btn, 10px);
+  font-size: 15px;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.18s ease;
 }
 
 .btn-pin-submit:hover:not(:disabled) {
-  background: #5568d3;
+  background: var(--haru-primary-hover, #295589);
 }
 
 .pin-login button:disabled {
-  background: #cbd5e1;
-  color: #94a3b8;
+  background: var(--haru-surface-2, #E6F5F5);
+  color: var(--haru-text-muted, #84746B);
   cursor: not-allowed;
   box-shadow: none;
 }
 
 .error {
-  color: #ef4444;
-  font-size: 14px;
+  color: var(--haru-danger-text, #922332);
+  font-size: 13.5px;
+  font-weight: 600;
   margin: 0;
-  background: #fee2e2;
-  padding: 8px 12px;
-  border-radius: 8px;
+  background: var(--haru-danger-soft, #FDE8EB);
+  border: 1px solid rgba(197, 57, 74, 0.25);
+  padding: 9px 12px;
+  border-radius: var(--haru-radius-btn, 10px);
 }
 
 .session-info {
-  margin-top: 24px;
+  margin-top: 22px;
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--haru-text-muted, #84746B);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -165,31 +181,32 @@
 
 /* Modal / Prompt de Ativação de Biometria */
 .biometric-prompt-card {
-  padding: 36px 28px;
+  padding: 34px 26px;
 }
 
 .biometric-icon-container {
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 80px;
-  height: 80px;
+  width: 76px;
+  height: 76px;
   margin: 0 auto 16px auto;
   border-radius: 50%;
-  background: #eef2ff;
-  color: #4f46e5;
+  background: var(--haru-accent-soft, #DCF5F5);
+  border: 2px solid var(--haru-accent-bright, #78D8D8);
+  color: var(--haru-accent, #16838D);
 }
 
 .biometric-icon {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
 }
 
 .biometric-prompt-card p {
-  color: #64748b;
-  font-size: 15px;
+  color: var(--haru-text-2, #5D4A40);
+  font-size: 14.5px;
   line-height: 1.5;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .biometric-actions {
@@ -199,36 +216,36 @@
 }
 
 .btn-biometric-enable {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  color: white;
+  background: var(--haru-primary, #3469A6);
+  color: #FFFFFF;
   border: none;
-  padding: 14px;
-  border-radius: 12px;
+  padding: 13px;
+  border-radius: var(--haru-radius-btn, 10px);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.18s ease;
 }
 
 .btn-biometric-enable:hover:not(:disabled) {
-  background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+  background: var(--haru-primary-hover, #295589);
 }
 
 .btn-biometric-skip {
   background: transparent;
-  color: #64748b;
-  border: 1px solid #cbd5e1;
+  color: var(--haru-text-2, #5D4A40);
+  border: 1px solid var(--haru-border, #CAE5E6);
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--haru-radius-btn, 10px);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.18s ease;
 }
 
 .btn-biometric-skip:hover:not(:disabled) {
-  background: #f1f5f9;
-  color: #334155;
+  background: var(--haru-surface-2, #E6F5F5);
+  color: var(--haru-text, #2A170E);
 }
 
 @keyframes fadeIn {
@@ -247,15 +264,9 @@
 }
 
 @keyframes pulse {
-  0% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.08);
-  }
-  100% {
-    transform: scale(1);
-  }
+  0% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+  100% { transform: scale(1); }
 }
 
 @media (max-width: 480px) {
@@ -264,7 +275,6 @@
   }
 
   .pin-login-card h1 {
-    font-size: 26px;
+    font-size: 25px;
   }
 }
-

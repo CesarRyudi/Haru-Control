@@ -9,6 +9,7 @@ import {
 } from "@haru-control/utils";
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import { Flame, Megaphone, Trash2, Search } from "lucide-react";
 import api from "../services/api";
 import BroadcastMenuModal from "../components/BroadcastMenuModal";
 import BakingSuggestionModal from "../components/BakingSuggestionModal";
@@ -35,6 +36,8 @@ export default function Stock() {
   const [entryUnit, setEntryUnit] = useState("un");
   const [isBroadcastModalOpen, setIsBroadcastModalOpen] = useState(false);
   const [isBakingModalOpen, setIsBakingModalOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [onlyCritical, setOnlyCritical] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
   useEffect(() => {
@@ -114,10 +117,20 @@ export default function Stock() {
       directItems: [],
     };
 
+    const normalizedSearch = searchTerm.trim().toLowerCase();
+
     products.forEach(p => {
       const catId = p.categoryId && categoryMap[p.categoryId] ? p.categoryId : "none";
       const catGroup = categoryMap[catId];
       const sItem = stockMap.get(p.id) || { productId: p.id, productName: p.name, currentStock: 0 };
+
+      if (normalizedSearch && !p.name.toLowerCase().includes(normalizedSearch)) {
+        return;
+      }
+      if (onlyCritical && sItem.currentStock >= 0) {
+        return;
+      }
+
       const entry = { product: p, stockItem: sItem };
 
       if (catGroup.hasSubcategories) {
@@ -171,8 +184,13 @@ export default function Stock() {
         directItems: catGroup.directItems,
         totalCount,
       };
+    }).filter(group => {
+      if (normalizedSearch || onlyCritical) {
+        return group.totalCount > 0;
+      }
+      return true;
     });
-  }, [stock, products, categories]);
+  }, [stock, products, categories, searchTerm, onlyCritical]);
 
   const handleOpenModal = (
     type: "in" | "adjust",
@@ -316,6 +334,11 @@ export default function Stock() {
     }
   }, [selectedProduct, modalType, newQuantity, entryUnit]);
 
+  const negativeStockCount = useMemo(
+    () => stock.filter((s) => s.currentStock < 0).length,
+    [stock]
+  );
+
   const renderStockCard = ({ product, stockItem }: { product: Product; stockItem: StockItem }) => (
     <div
       key={product.id}
@@ -331,15 +354,7 @@ export default function Stock() {
             {" "}{product.unit || 'un'}
           </span>
           {product.recipeYield && Number(product.recipeYield) > 0 && product.recipeYieldUnit && (
-            <span
-              style={{
-                display: "block",
-                fontSize: "12px",
-                fontWeight: 600,
-                color: "#86198f",
-                marginTop: "2px",
-              }}
-            >
+            <span className="stock-yield-sub">
               {normalizeUnit(product.unit) === "un" ? (
                 `(~${Number((stockItem.currentStock * Number(product.recipeYield)).toFixed(1))} ${product.recipeYieldUnit})`
               ) : (
@@ -348,30 +363,30 @@ export default function Stock() {
             </span>
           )}
         </p>
-        <div className="product-badges" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px', fontSize: '0.8em', justifyContent: 'center' }}>
+        <div className="product-badges stock-badges-row">
           {product.recipeYield != null && Number(product.recipeYield) > 0 && product.recipeYieldUnit && (
-            <span style={{ background: '#fdf4ff', color: '#86198f', border: '1px solid #f0abfc', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
-              ⚖️ 1 {normalizeUnit(product.unit) === "un" ? "un" : "receita"} = {Number(product.recipeYield)}{product.recipeYieldUnit}
+            <span className="stock-pill stock-pill-yield">
+              1 {normalizeUnit(product.unit) === "un" ? "un" : "receita"} = {Number(product.recipeYield)}{product.recipeYieldUnit}
             </span>
           )}
           {stockItem.currentStock < 0 && (
-            <span style={{ background: '#fee2e2', color: '#dc2626', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
-              ⚠️ Negativo
+            <span className="stock-pill stock-pill-neg">
+              Negativo
             </span>
           )}
           {stockItem.warnings && stockItem.warnings.length > 0 && stockItem.warnings.map((warning, index) => (
-            <span key={index} style={{ background: '#fffbeb', color: '#b45309', padding: '2px 6px', borderRadius: '4px' }}>
-              ⚠️ {warning}
+            <span key={index} className="stock-pill stock-pill-warn">
+              {warning}
             </span>
           ))}
           {product.isSellable && (
-            <span style={{ background: '#e0f7fa', color: '#006064', padding: '2px 6px', borderRadius: '4px' }}>
-              🛒 Venda
+            <span className="stock-pill stock-pill-sell">
+              Venda
             </span>
           )}
           {product.isPurchasable && (
-            <span style={{ background: '#f3e5f5', color: '#4a148c', padding: '2px 6px', borderRadius: '4px' }}>
-              📦 Compra
+            <span className="stock-pill stock-pill-buy">
+              Compra
             </span>
           )}
         </div>
@@ -382,8 +397,83 @@ export default function Stock() {
   return (
     <div className="stock-page">
       <header className="page-header">
-        <h1>Estoque</h1>
+        <div className="stock-header-brand">
+          <img
+            src="/icon.png"
+            alt="Haru Cookies"
+            className="haru-mascot-avatar haru-mascot-avatar-sm"
+          />
+          <div>
+            <h1>Estoque</h1>
+            <span className="stock-header-subtitle">
+              Ledger em tempo real · {products.length} itens
+            </span>
+          </div>
+        </div>
+        {negativeStockCount > 0 && (
+          <span className="stock-alert-pill">
+            {negativeStockCount} {negativeStockCount === 1 ? "negativo" : "negativos"}
+          </span>
+        )}
       </header>
+
+      <div className="stock-quick-actions">
+        <button
+          type="button"
+          className="stock-quick-btn baking"
+          onClick={() => setIsBakingModalOpen(true)}
+        >
+          <Flame size={15} />
+          <span>Fornada</span>
+        </button>
+        <button
+          type="button"
+          className="stock-quick-btn"
+          onClick={() => setIsBroadcastModalOpen(true)}
+        >
+          <Megaphone size={15} />
+          <span>Cardápio</span>
+        </button>
+        <button
+          type="button"
+          className="stock-quick-btn waste"
+          onClick={() => navigate("/orders/new?mode=waste")}
+        >
+          <Trash2 size={15} />
+          <span>Perda</span>
+        </button>
+      </div>
+
+      <div className="stock-filters-bar">
+        <div className="stock-search-wrap">
+          <span className="stock-search-icon">
+            <Search size={15} />
+          </span>
+          <input
+            type="text"
+            className="stock-search-input"
+            placeholder="Filtrar produto ou insumo..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+        <div className="stock-filter-chips">
+          <button
+            type="button"
+            className={`stock-filter-chip ${!onlyCritical ? "active" : ""}`}
+            onClick={() => setOnlyCritical(false)}
+          >
+            Todos
+          </button>
+          <button
+            type="button"
+            className={`stock-filter-chip ${onlyCritical ? "active" : ""}`}
+            onClick={() => setOnlyCritical(true)}
+          >
+            Negativos
+          </button>
+        </div>
+      </div>
 
       <div className="stock-list">
         {products.length === 0 ? (
@@ -792,17 +882,17 @@ export default function Stock() {
       <FloatingActionButton
         menuItems={[
           {
-            icon: "📢",
+            icon: <Megaphone size={16} />,
             label: "Divulgar Cookies Disponíveis",
             onClick: () => setIsBroadcastModalOpen(true),
           },
           {
-            icon: "🍪",
+            icon: <Flame size={16} />,
             label: "Sugestão de Fornada",
             onClick: () => setIsBakingModalOpen(true),
           },
           {
-            icon: "🗑️",
+            icon: <Trash2 size={16} />,
             label: "Registrar Descarte / Perda",
             onClick: () => navigate("/orders/new?mode=waste"),
           },

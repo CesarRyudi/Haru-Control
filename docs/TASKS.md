@@ -219,6 +219,12 @@
   - Erradicação de `any` em `OrderBoard.tsx` (`OrderCardProps`, iterações de `OrderItem`, `formatAckTime`) e no backend em `orders.service.ts` (`formatOrder` com Prisma payload type, `where: Prisma.OrderWhereInput`, `dateFilter: Prisma.DateTimeFilter`, `updateData: Prisma.OrderUncheckedUpdateInput`).
   - Alinhamento de tom do `README.md` para destacar Mobile POS & KDS com Ledger Contábil e BOM com precisão técnica e honestidade sobre a proteção de quiosque.
   - Configuração da esteira de linting com `.eslintrc.json` e script `"lint"` no `package.json`, corrigindo pendências e alcançando zero erros de lint.
+- `[x]` **Redesign Completo de UI/UX — Design System "Haru Original" (Identidade da Mascote):**
+  - Centralização de tokens CSS em `apps/mobile/src/styles.css` com a paleta real extraída da mascote (`#F3FAFA`, `#3469A6`, `#78D8D8`/`#16838D`, `#FCC06C`, `#2A170E`) e fonte `Plus Jakarta Sans`.
+  - Migração de emojis de navegação e ações para ícones vetoriais `lucide-react` (`BottomNavigation`, `OrderBoard`, `Stock`, `PinLogin`).
+  - Inclusão do ícone oficial da mascote (`/icon.png`) no `PinLogin`, `OrderBoard` e `Stock`.
+  - Melhorias de usabilidade: faixa operacional e abas segmentadas no Kanban (sem *double-boxing* e sem truncamento de itens), hierarquia `2:1` nos botões de avanço/voltar, barra de ações rápidas + busca e filtro de negativos no Estoque, e paleta unificada em todas as telas (`OrderForm`, `Insights`, `Products`, `Customers`, `OrderHistory`, `Help` e modais).
+  - Validação completa com `npm run build` (4/4), `npm test` (24/24) e suíte E2E Playwright (16/16 aprovados).
 - `[ ]` **Módulo Seguro de Sincronização e Importação de Dados (Produção ➔ Dev):**
   - **Exportação Segura em Produção (`apps/api`):**
     - Endpoint fechado `GET /admin/database/export` protegido por chave secreta dedicada no header (`X-Database-Sync-Key`) com comparação em tempo constante (`crypto.timingSafeEqual`).

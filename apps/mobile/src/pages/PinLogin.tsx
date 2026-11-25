@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ShieldCheck } from "lucide-react";
 import api from "../services/api";
 import {
   authenticateWithBiometrics,
@@ -154,6 +155,13 @@ export default function PinLogin({ onSuccess }: PinLoginProps) {
   return (
     <div className="pin-login">
       <div className="pin-login-card">
+        <div className="pin-mascot-wrap">
+          <img
+            src="/icon.png"
+            alt="Haru Cookies"
+            className="haru-mascot-avatar haru-mascot-avatar-lg"
+          />
+        </div>
         <h1>Haru Control</h1>
         <p className="subtitle">Digite o PIN para acessar</p>
 
@@ -212,7 +220,8 @@ export default function PinLogin({ onSuccess }: PinLoginProps) {
         </form>
 
         <p className="session-info">
-          🛡️ Acesso salvo com segurança por 7 dias neste navegador
+          <ShieldCheck size={15} />
+          <span>Acesso salvo com segurança por 7 dias neste navegador</span>
         </p>
       </div>
     </div>

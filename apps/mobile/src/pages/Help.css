@@ -1,8 +1,10 @@
 .help-page {
   padding: 20px 16px 40px;
   min-height: 100vh;
-  background: #f8fafc;
-  color: #1e293b;
+  background: var(--haru-bg, #F3FAFA);
+  color: var(--haru-text, #2A170E);
+  max-width: 920px;
+  margin: 0 auto;
 }
 
 .help-header {
@@ -140,20 +142,21 @@
 }
 
 .help-chip.active {
-  background: #4f46e5;
+  background: var(--haru-primary, #3469A6);
   color: #ffffff;
-  border-color: #4f46e5;
-  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.3);
+  border-color: var(--haru-primary, #3469A6);
+  box-shadow: 0 2px 6px rgba(52, 105, 166, 0.25);
 }
 
 /* Workflow Banner / Quick Guide */
 .help-banner {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, #274F80 0%, #3C6CA8 60%, #247F8E 100%);
+  border: 1px solid rgba(120, 216, 216, 0.45);
   border-radius: 14px;
   padding: 16px 18px;
   color: #ffffff;
   margin-bottom: 22px;
-  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.25);
+  box-shadow: 0 6px 18px rgba(39, 79, 128, 0.22);
 }
 
 .help-banner-title {

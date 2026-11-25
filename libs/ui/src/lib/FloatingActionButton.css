@@ -1,8 +1,8 @@
-/* Floating Action Button */
+/* Floating Action Button — Haru Original */
 .fab-container {
   position: fixed;
-  bottom: 90px;
-  right: 24px;
+  bottom: 84px;
+  right: 20px;
   z-index: 1000;
 }
 
@@ -10,22 +10,22 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: #667eea;
-  color: white;
-  border: none;
+  background: var(--haru-primary, #3469A6);
+  color: var(--haru-primary-fg, #FFFFFF);
+  border: 2px solid rgba(255, 255, 255, 0.25);
   font-size: 24px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-  transition: all 0.3s ease;
+  box-shadow: 0 6px 18px rgba(52, 105, 166, 0.35);
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .fab-button:hover {
-  background: #5568d3;
-  transform: scale(1.05);
-  box-shadow: 0 6px 16px rgba(102, 126, 234, 0.5);
+  background: var(--haru-primary-hover, #295589);
+  transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 8px 22px rgba(52, 105, 166, 0.42);
 }
 
 .fab-button:active {
@@ -34,22 +34,23 @@
 
 .fab-open .fab-button {
   transform: rotate(90deg);
+  background: var(--haru-accent, #16838D);
 }
 
 .fab-menu {
   position: absolute;
-  bottom: 70px;
+  bottom: 68px;
   right: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  animation: fadeInUp 0.3s ease;
+  gap: 10px;
+  animation: fadeInUp 0.22s ease;
 }
 
 @keyframes fadeInUp {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(14px);
   }
   to {
     opacity: 1;
@@ -60,48 +61,52 @@
 .fab-menu-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  background: white;
-  border: none;
-  padding: 12px 16px;
-  border-radius: 28px;
+  gap: 10px;
+  background: var(--haru-surface, #FFFFFF);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  padding: 11px 16px;
+  border-radius: 999px;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  transition: all 0.2s ease;
+  box-shadow: var(--haru-shadow-md, 0 4px 12px rgba(42, 23, 14, 0.1));
+  transition: all 0.18s ease;
   white-space: nowrap;
-  min-width: 160px;
+  min-width: 170px;
 }
 
 .fab-menu-item:hover {
-  background: #f8f9ff;
-  transform: translateX(-4px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  background: var(--haru-accent-soft, #DCF5F5);
+  border-color: var(--haru-accent-bright, #78D8D8);
+  transform: translateX(-3px);
 }
 
 .fab-menu-item:active {
-  transform: translateX(-2px) scale(0.98);
+  transform: translateX(-1px) scale(0.98);
 }
 
 .fab-icon {
-  font-size: 20px;
-  width: 24px;
-  text-align: center;
+  font-size: 18px;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--haru-primary, #3469A6);
 }
 
 .fab-label {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: #333;
+  color: var(--haru-text, #2A170E);
 }
 
 @media (max-width: 768px) {
   .fab-container {
-    bottom: 90px;
-    right: 20px;
+    bottom: 84px;
+    right: 18px;
   }
 
   .fab-button {
-    width: 60px;
-    height: 60px;
+    width: 56px;
+    height: 56px;
   }
 }

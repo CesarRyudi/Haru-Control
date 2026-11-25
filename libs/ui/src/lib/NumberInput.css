@@ -10,47 +10,54 @@
   border-left: none;
   border-right: none;
   border-radius: 0;
-  min-width: 80px;
-  padding: 12px;
-  border: 1px solid #e0e0e0;
+  min-width: 72px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--haru-border, #CAE5E6);
+  background: var(--haru-surface, #FFFFFF);
+  color: var(--haru-text, #2A170E);
   font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .number-input-container input:focus {
   outline: none;
-  border-color: #667eea;
+  border-color: var(--haru-primary, #3469A6);
   border-left: none;
   border-right: none;
 }
 
 .number-input-btn {
-  background: #667eea;
-  color: white;
-  border: 1px solid #667eea;
+  background: var(--haru-primary, #3469A6);
+  color: var(--haru-primary-fg, #FFFFFF);
+  border: 1.5px solid var(--haru-primary, #3469A6);
   padding: 8px 16px;
   font-size: 18px;
-  font-weight: bold;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.15s ease, transform 0.1s ease;
   user-select: none;
   min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .number-input-btn:hover {
-  background: #5568d3;
-  border-color: #5568d3;
+  background: var(--haru-primary-hover, #295589);
+  border-color: var(--haru-primary-hover, #295589);
 }
 
 .number-input-btn:active {
-  transform: scale(0.95);
+  transform: scale(0.96);
 }
 
 .number-input-btn-minus {
-  border-radius: 8px 0 0 8px;
+  border-radius: var(--haru-radius-btn, 10px) 0 0 var(--haru-radius-btn, 10px);
   border-right: none;
 }
 
 .number-input-btn-plus {
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--haru-radius-btn, 10px) var(--haru-radius-btn, 10px) 0;
   border-left: none;
 }

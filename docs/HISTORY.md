@@ -895,3 +895,26 @@
   - `npm run build`: Monorepo Nx compilado com sucesso para produção em ambos os targets (`api` e `mobile`).
 - **Documentação Atualizada:** [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).
 
+
+---
+
+### [2026-11-24] Redesign Completo de UI/UX — Design System "Haru Original" (Identidade da Mascote)
+
+- **Contexto:** Redesign integral da interface mobile-first do Haru Control para eliminar a aparência genérica (gradientes roxos `#667eea`/`#764ba2`, cores primárias conflitantes entre páginas e uso excessivo de emojis) e alinhar todo o aplicativo à identidade visual oficial da mascote (`apps/mobile/public/icon.png`), elevando a usabilidade operacional diária no balcão e na cozinha.
+- **Implementações Realizadas:**
+  - **1. Design System & Tokens Centralizados (`apps/mobile/src/styles.css`, `apps/mobile/index.html`):**
+    - Extraída a paleta real da mascote em tokens CSS semânticos (`:root`): fundo névoa aqua (`#F3FAFA`), superfície branca (`#FFFFFF`), Azul Quimono (`#3469A6`) como primária, Halo Turquesa (`#78D8D8` / `#16838D`) para acentos/foco/Pix, Cookie Dourado (`#FCC06C` / `#F4B95A`) para fornada e projeções, e Chocolate (`#2A170E`) como tinta tipográfica.
+    - Adicionada tipografia `Plus Jakarta Sans` + `theme-color: #3469A6` em `index.html` e classes utilitárias `.haru-mascot-avatar` e `.haru-tabular`.
+  - **2. Iconografia Vetorial (`lucide-react`) & Componentes Base (`libs/ui`, `BottomNavigation`):**
+    - Instalado `lucide-react` no monorepo e substituídos os emojis da `BottomNavigation` (`ClipboardList`, `Users`, `Cookie`, `Package`, `History`) por ícones vetoriais com pílula ativa em azul suave.
+    - Atualizados `FloatingActionButton` (suporte a `ReactNode` no ícone), `Toast` (posicionado acima da barra inferior mobile) e `NumberInput` para os novos tokens.
+  - **3. Mascote Oficial & Redesign das Telas Principais:**
+    - `PinLogin.tsx` / `.css`: Novo fundo radial suave da mascote com avatar oficial (`/icon.png`, 76px) em destaque no halo turquesa, botões em Azul Quimono e ícone `ShieldCheck`.
+    - `OrderBoard.tsx` / `.css`: Header com mascote oficial (`/icon.png`, 38px), remoção de estilos inline, faixa operacional de resumo (`pedidos em fluxo ativo` + contador de alertas ACK pendentes), abas segmentadas em pílula, eliminação do *double-boxing* e de títulos duplicados de coluna, tags de canal (`Condomínio` vs `iFood`), lista de itens legível sem truncamento em 2 colunas, botões de ação com hierarquia `2:1` (`Avançar`/`Concluir` dominante + `Voltar` ghost) e modal de detalhes/Pix atualizado com ícones vetoriais.
+    - `Stock.tsx` / `.css`: Header com mascote oficial (34px) e pill de itens negativos, nova barra de ações rápidas no topo (`Fornada`, `Cardápio`, `Perda`), campo de busca em tempo real e filtro rápido `Todos` / `Negativos` (preservando o FAB intacto), e conversão da caixa `.yield-preset-box` para o tom Cookie Dourado.
+    - `Insights.tsx` / `.css`, `OrderForm.css`, `Products.css`, `Customers.css`, `CustomerFormModal.tsx`, `OrderHistory.css`, `Help.css`, `BakingSuggestionModal.css`, `BroadcastMenuModal.css`: Unificação total da paleta, remoção de bordas arco-íris dos KPIs, card de Projeção Mensal em gradiente Azul Quimono → Turquesa com barra Cookie Dourado e nova paleta de gráficos Recharts.
+- **Validação & Testes:**
+  - `npm run build`: Monorepo Nx (`types`, `utils`, `api`, `mobile`) compilado com 100% de sucesso (4/4).
+  - `npm test`: 4 suítes e 24 testes unitários Jest aprovados com 100% de sucesso.
+  - `npx playwright test`: **16/16 testes E2E aprovados (39.4s)** em emulação mobile (`Pixel 7`), validando todos os fluxos ponta a ponta (Auth, Kanban, Swipe, Histórico, Descarte, Insights, Subcategorias, Divulgar Cardápio, Sugestão de Fornada, Pix e Rendimento de Receitas).
+- **Documentação Atualizada:** [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).

@@ -28,14 +28,14 @@ type PeriodPreset =
   | "custom";
 
 const CATEGORY_COLORS = [
-  "#4f46e5",
-  "#ec4899",
-  "#10b981",
-  "#f59e0b",
-  "#8b5cf6",
-  "#06b6d4",
-  "#ef4444",
-  "#84cc16",
+  "#3469A6",
+  "#16838D",
+  "#F4B95A",
+  "#1E7E58",
+  "#C5394A",
+  "#60C0F0",
+  "#854F07",
+  "#2A170E",
 ];
 
 const formatNumber = (val: number) => {
@@ -409,8 +409,8 @@ export default function Insights() {
                   >
                     <defs>
                       <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#6366f1" stopOpacity={0.4} />
-                        <stop offset="95%" stopColor="#6366f1" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor="#3469A6" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#78D8D8" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
@@ -439,7 +439,7 @@ export default function Insights() {
                     <Area
                       type="monotone"
                       dataKey="revenue"
-                      stroke="#6366f1"
+                      stroke="#3469A6"
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#colorRev)"
@@ -669,7 +669,7 @@ export default function Insights() {
                         fontSize: "12px",
                       }}
                     />
-                    <Bar dataKey="ordersCount" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="ordersCount" fill="#3469A6" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -708,7 +708,7 @@ export default function Insights() {
                         fontSize: "12px",
                       }}
                     />
-                    <Bar dataKey="ordersCount" fill="#06b6d4" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="ordersCount" fill="#16838D" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

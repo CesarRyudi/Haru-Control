@@ -133,8 +133,8 @@
 .broadcast-input:focus,
 .broadcast-textarea:focus {
   outline: none;
-  border-color: #6366f1;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+  border-color: var(--haru-primary, #3469A6);
+  box-shadow: 0 0 0 3px rgba(52, 105, 166, 0.15);
 }
 
 .broadcast-textarea {
@@ -167,9 +167,9 @@
 .broadcast-btn-text {
   background: none;
   border: none;
-  color: #6366f1;
+  color: var(--haru-primary, #3469A6);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   padding: 2px 4px;
   border-radius: 4px;
@@ -217,8 +217,8 @@
 }
 
 .broadcast-product-item.selected {
-  border-color: #a5b4fc;
-  background: #eef2ff;
+  border-color: var(--haru-accent-bright, #78D8D8);
+  background: var(--haru-accent-soft, #DCF5F5);
 }
 
 .broadcast-product-item.no-stock {
@@ -228,7 +228,7 @@
 .broadcast-checkbox {
   width: 18px;
   height: 18px;
-  accent-color: #6366f1;
+  accent-color: var(--haru-primary, #3469A6);
   cursor: pointer;
   margin: 0;
 }

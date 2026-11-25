@@ -1,35 +1,29 @@
+/* ==========================================================================
+   Products & ProductRecipe — Haru Original
+   ========================================================================== */
 .products-page {
-  padding: 20px;
+  padding: 16px;
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--haru-bg, #F3FAFA);
+  max-width: 1100px;
+  margin: 0 auto;
 }
 
-.page-header {
+.products-page .page-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
-  gap: 16px;
+  margin-bottom: 20px;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.products-page {
-  padding: 20px;
-  min-height: 100vh;
-  background: #f5f5f5;
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-  gap: 16px;
-}
-
-.page-header h1 {
-  font-size: 28px;
-  color: #333;
+.products-page .page-header h1 {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--haru-text, #2A170E);
   flex: 1;
+  letter-spacing: -0.02em;
 }
 
 .product-category-group {
@@ -39,52 +33,54 @@
   overflow: visible;
 }
 
-.products-page .products-grid,
-.products-grid {
+.products-page .products-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 16px;
-  margin-bottom: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
   height: auto;
   max-height: none;
   overflow: visible;
 }
 
-.product-card {
-  background: #fafafa;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  padding: 16px;
+.products-page .product-card {
+  background: var(--haru-surface, #FFFFFF);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: var(--haru-radius-card, 14px);
+  padding: 15px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   text-align: center;
-  transition: all 0.2s;
+  box-shadow: var(--haru-shadow-sm);
+  transition: all 0.16s ease;
 }
 
-.product-card:hover {
-  border-color: #667eea;
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.1);
-  transform: translateY(-2px);
+.products-page .product-card:hover {
+  border-color: var(--haru-primary, #3469A6);
+  box-shadow: var(--haru-shadow-md);
+  transform: translateY(-1px);
 }
 
-.product-info h3 {
-  font-size: 16px;
-  color: #333;
+.products-page .product-info h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--haru-text, #2A170E);
   margin-bottom: 4px;
 }
 
-.product-info .product-unit {
+.products-page .product-info .product-unit {
   font-size: 12px;
-  color: #999;
-  margin-bottom: 8px;
+  color: var(--haru-text-muted, #84746B);
+  margin-bottom: 6px;
 }
 
-.product-info .product-price {
-  font-size: 18px;
-  font-weight: 700;
-  color: #667eea;
+.products-page .product-info .product-price {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--haru-primary, #3469A6);
+  font-variant-numeric: tabular-nums;
 }
 
 .product-actions {
@@ -92,227 +88,188 @@
   gap: 8px;
 }
 
-.btn-primary {
-  background: #3b82f6;
-  color: white;
+.products-page .btn-primary {
+  background: var(--haru-primary, #3469A6);
+  color: #FFFFFF;
   border: none;
-  padding: 12px 16px;
-  border-radius: 8px;
+  padding: 11px 16px;
+  border-radius: var(--haru-radius-btn, 10px);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.products-page .btn-primary:hover {
+  background: var(--haru-primary-hover, #295589);
+}
+
+.products-page .btn-secondary {
+  background: var(--haru-surface-2, #E6F5F5);
+  color: var(--haru-text, #2A170E);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  padding: 11px 16px;
+  border-radius: var(--haru-radius-btn, 10px);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.16s ease;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.btn-primary:hover {
-  background: #2563eb;
-}
-
-.btn-secondary {
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
-  padding: 12px 16px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.btn-secondary:hover {
-  background: #e2e8f0;
-  color: #1e293b;
+.products-page .btn-secondary:hover {
+  background: var(--haru-border, #CAE5E6);
 }
 
 .btn-danger-outline {
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-  padding: 12px 16px;
-  border-radius: 8px;
+  background: var(--haru-danger-soft, #FDE8EB);
+  color: var(--haru-danger-text, #922332);
+  border: 1px solid rgba(197, 57, 74, 0.3);
+  padding: 11px 16px;
+  border-radius: var(--haru-radius-btn, 10px);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.16s ease;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .btn-danger-outline:hover {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: #FBD3D8;
 }
 
 .btn-info-outline {
-  background: #eff6ff;
-  color: #2563eb;
-  border: 1px solid #bfdbfe;
-  padding: 12px 16px;
-  border-radius: 8px;
+  background: var(--haru-accent-soft, #DCF5F5);
+  color: var(--haru-accent, #16838D);
+  border: 1px solid var(--haru-accent-bright, #78D8D8);
+  padding: 11px 16px;
+  border-radius: var(--haru-radius-btn, 10px);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.16s ease;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .btn-info-outline:hover {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: #C7EFEF;
 }
 
-.btn-edit {
-  background: #3498db;
-  color: white;
+.products-page .btn-edit {
+  background: var(--haru-primary, #3469A6);
+  color: #FFFFFF;
   border: none;
-  padding: 8px 16px;
-  border-radius: 6px;
-  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
 }
 
-.btn-edit:hover {
-  background: #2980b9;
-}
-
-.btn-delete {
-  background: #e74c3c;
-  color: white;
+.products-page .btn-delete {
+  background: var(--haru-danger, #C5394A);
+  color: #FFFFFF;
   border: none;
-  padding: 8px 16px;
-  border-radius: 6px;
-  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
 }
 
-.btn-delete:hover {
-  background: #c0392b;
-}
-
-.modal-overlay {
+.products-page .modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  inset: 0;
+  background: rgba(42, 23, 14, 0.5);
+  backdrop-filter: blur(3px);
   display: flex;
   justify-content: center;
   align-items: center;
   z-index: 1000;
+  padding: 16px;
 }
 
-.modal {
-  background: white;
-  border-radius: 12px;
-  padding: 32px;
+.products-page .modal {
+  background: var(--haru-surface, #FFFFFF);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: 18px;
+  padding: 24px;
   max-width: 500px;
-  width: 90%;
+  width: 100%;
   max-height: 90vh;
   overflow-y: auto;
+  box-shadow: var(--haru-shadow-lg);
 }
 
-.modal h2 {
-  font-size: 24px;
-  color: #333;
-  margin-bottom: 24px;
+.products-page .modal h2 {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--haru-text, #2A170E);
+  margin-bottom: 18px;
 }
 
-.form-group {
-  margin-bottom: 20px;
+.products-page .form-group {
+  margin-bottom: 16px;
 }
 
-.form-group label {
+.products-page .form-group label {
   display: block;
-  font-size: 14px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--haru-text, #2A170E);
+  margin-bottom: 7px;
 }
 
-.form-group input {
+.products-page .form-group input,
+.products-page .form-select {
   width: 100%;
-  padding: 12px;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  font-size: 16px;
-  transition: border-color 0.2s;
+  padding: 11px 12px;
+  border: 1.5px solid var(--haru-border, #CAE5E6);
+  border-radius: var(--haru-radius-input, 10px);
+  font-size: 15px;
+  background: var(--haru-surface, #FFFFFF);
+  color: var(--haru-text, #2A170E);
 }
 
-.form-group .number-input-container {
-  width: 100%;
-}
-
-.form-group .number-input-container input {
-  flex: 1;
-}
-
-.form-group input:focus {
+.products-page .form-group input:focus,
+.products-page .form-select:focus {
   outline: none;
-  border-color: #667eea;
+  border-color: var(--haru-primary, #3469A6);
 }
 
-.modal-actions {
+.products-page .modal-actions {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   justify-content: flex-end;
-  margin-top: 24px;
-}
-
-@media (max-width: 768px) {
-  .products-page {
-    padding: 16px;
-  }
-
-  .modal {
-    padding: 20px;
-    width: 95%;
-  }
-
-  .page-header {
-    flex-wrap: wrap;
-  }
-
-  .products-grid {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  }
+  margin-top: 20px;
 }
 
 .category-title {
   margin: 20px 0 10px;
-  font-size: 1.2rem;
-  color: #555;
-  border-bottom: 2px solid #eee;
-  padding-bottom: 5px;
-}
-
-.form-select {
-  width: 100%;
-  padding: 12px;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
   font-size: 16px;
+  font-weight: 800;
+  color: var(--haru-text, #2A170E);
+  border-bottom: 1.5px solid var(--haru-border, #CAE5E6);
+  padding-bottom: 6px;
 }
 
-/* Subcategories Styling */
+/* Subcategories */
 .category-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin: 28px 0 12px;
-  border-bottom: 2px solid #e2e8f0;
+  margin: 24px 0 12px;
+  border-bottom: 1.5px solid var(--haru-border, #CAE5E6);
   padding-bottom: 8px;
 }
 
@@ -323,32 +280,32 @@
 }
 
 .btn-add-subcat {
-  background: #eef2ff;
-  border: 1px solid #c7d2fe;
-  border-radius: 6px;
-  padding: 5px 10px;
+  background: var(--haru-primary-soft, #E5F1FC);
+  border: 1px solid rgba(52, 105, 166, 0.3);
+  border-radius: 8px;
+  padding: 6px 10px;
   font-size: 12px;
-  font-weight: 600;
-  color: #4338ca;
+  font-weight: 700;
+  color: var(--haru-primary, #3469A6);
   cursor: pointer;
   display: flex;
   align-items: center;
   gap: 4px;
-  transition: all 0.2s;
+  transition: all 0.16s ease;
 }
 
 .btn-add-subcat:hover {
-  background: #e0e7ff;
+  background: #D4E6FA;
 }
 
 .btn-edit-cat {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 5px 10px;
+  background: var(--haru-surface-2, #E6F5F5);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: 8px;
+  padding: 6px 10px;
   font-size: 12px;
   font-weight: 600;
-  color: #475569;
+  color: var(--haru-text-2, #5D4A40);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -356,8 +313,8 @@
 }
 
 .subcategory-group {
-  margin: 16px 0 20px 4px;
-  border-left: 3px solid #e2e8f0;
+  margin: 14px 0 18px 2px;
+  border-left: 3px solid var(--haru-accent-bright, #78D8D8);
   padding-left: 12px;
 }
 
@@ -365,35 +322,36 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
-  padding-top: 4px;
+  margin-bottom: 10px;
+  padding-top: 2px;
 }
 
 .subcategory-title {
   margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #475569;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--haru-text-2, #5D4A40);
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
 .btn-edit-subcat {
-  background: transparent;
-  border: 1px solid #e2e8f0;
+  background: var(--haru-surface, #FFFFFF);
+  border: 1px solid var(--haru-border, #CAE5E6);
   font-size: 12px;
-  color: #64748b;
+  font-weight: 600;
+  color: var(--haru-text-2, #5D4A40);
   cursor: pointer;
-  padding: 3px 8px;
-  border-radius: 6px;
+  padding: 4px 9px;
+  border-radius: 7px;
   display: flex;
   align-items: center;
   gap: 4px;
-  transition: background 0.15s;
 }
 
-.btn-edit-subcat:hover {
-  background: #f8fafc;
-  color: #1e293b;
+@media (max-width: 768px) {
+  .products-page .products-grid {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  }
 }
