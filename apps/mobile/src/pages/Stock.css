@@ -350,7 +350,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 1000;
+  z-index: 2000;
   padding: 16px;
 }
 
@@ -521,4 +521,378 @@
   .stock-products-grid {
     grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
   }
+}
+
+
+/* === Melhorias de UX: Abas no Modal, Preview de Consumo (BOM) e Histórico/Estorno === */
+.stock-quick-actions-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.stock-pill-recipe {
+  background: var(--haru-primary-soft, #E8F1FA);
+  color: var(--haru-primary, #3469A6);
+}
+
+.stock-modal-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--haru-surface-tint, #F3FAFA);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  margin-bottom: 16px;
+}
+
+.stock-modal-tab {
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--haru-text-muted, #6E584B);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.stock-modal-tab.active {
+  background: var(--haru-primary, #3469A6);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(52, 105, 166, 0.22);
+}
+
+.stock-current-bar {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  background: var(--haru-surface-tint, #F3FAFA);
+  border-radius: 10px;
+  border: 1px solid var(--haru-border, #CAE5E6);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.stock-current-label {
+  font-size: 13px;
+  color: var(--haru-text-muted, #6E584B);
+}
+
+.stock-current-value {
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--haru-text, #2A170E);
+}
+
+.stock-current-value.negative {
+  color: var(--haru-danger, #C5394A);
+}
+
+.stock-pkg-presets {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.stock-pkg-btn {
+  flex: 1;
+  min-width: 72px;
+  padding: 6px 6px;
+  background: var(--haru-primary-soft, #E8F1FA);
+  border: 1px solid rgba(52, 105, 166, 0.25);
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--haru-primary, #3469A6);
+  cursor: pointer;
+}
+
+.stock-pkg-btn.active {
+  background: var(--haru-primary, #3469A6);
+  color: #FFFFFF;
+}
+
+.stock-inc-presets {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.stock-inc-btn {
+  flex: 1;
+  min-width: 56px;
+  padding: 7px 4px;
+  background: var(--haru-surface-tint, #F3FAFA);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--haru-text, #2A170E);
+  cursor: pointer;
+}
+
+.stock-preview-balance {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  background: var(--haru-success-soft, #E6F7EF);
+  border-radius: 10px;
+  border: 1px solid rgba(30, 126, 88, 0.28);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.stock-preview-balance-label {
+  font-size: 13px;
+  color: var(--haru-success, #1E7E58);
+  font-weight: 600;
+}
+
+.stock-preview-balance-val {
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--haru-success, #1E7E58);
+}
+
+.stock-preview-balance-sub {
+  display: block;
+  font-size: 12px;
+  color: var(--haru-success, #1E7E58);
+  margin-top: 2px;
+}
+
+.stock-bom-preview {
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--haru-surface-tint, #F3FAFA);
+  border: 1.5px solid var(--haru-border, #CAE5E6);
+}
+
+.stock-bom-preview-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--haru-primary, #3469A6);
+  margin-bottom: 8px;
+}
+
+.stock-bom-preview-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stock-bom-preview-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--haru-surface, #FFFFFF);
+  border: 1px solid var(--haru-border, #CAE5E6);
+}
+
+.stock-bom-preview-item.shortage {
+  background: var(--haru-danger-soft, #FDECEF);
+  border-color: rgba(197, 57, 74, 0.35);
+  color: var(--haru-danger, #C5394A);
+}
+
+.stock-bom-ing-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.stock-bom-ing-nums {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 11.5px;
+}
+
+.stock-adjust-hint {
+  font-size: 12px;
+  color: var(--haru-text-muted, #6E584B);
+  background: var(--haru-surface-tint, #F3FAFA);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
+
+.stock-history-modal {
+  max-width: 520px !important;
+  display: flex;
+  flex-direction: column;
+  max-height: 86vh !important;
+}
+
+.stock-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.stock-history-header h2 {
+  margin: 0 !important;
+}
+
+.stock-history-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--haru-border, #CAE5E6);
+  background: var(--haru-surface-tint, #F3FAFA);
+  color: var(--haru-text, #2A170E);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stock-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+
+.stock-history-empty {
+  text-align: center;
+  color: var(--haru-text-muted, #6E584B);
+  padding: 28px 12px;
+  font-size: 13.5px;
+}
+
+.stock-history-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--haru-border, #CAE5E6);
+  background: var(--haru-surface-tint, #F3FAFA);
+}
+
+.stock-history-row.reversed {
+  opacity: 0.62;
+}
+
+.stock-history-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.stock-history-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.stock-history-date {
+  font-size: 11px;
+  color: var(--haru-text-muted, #6E584B);
+}
+
+.stock-history-prod {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--haru-text, #2A170E);
+}
+
+.stock-history-notes {
+  font-size: 11.5px;
+  color: var(--haru-text-muted, #6E584B);
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.stock-history-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.stock-history-qty {
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.stock-history-qty.pos {
+  color: var(--haru-success, #1E7E58);
+}
+
+.stock-history-qty.neg {
+  color: var(--haru-danger, #C5394A);
+}
+
+.ledger-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.ledger-badge-prod,
+.ledger-badge-in {
+  background: var(--haru-success-soft, #E6F7EF);
+  color: var(--haru-success, #1E7E58);
+}
+
+.ledger-badge-cons,
+.ledger-badge-sale {
+  background: var(--haru-primary-soft, #E8F1FA);
+  color: var(--haru-primary, #3469A6);
+}
+
+.ledger-badge-waste {
+  background: var(--haru-danger-soft, #FDECEF);
+  color: var(--haru-danger, #C5394A);
+}
+
+.ledger-badge-adj,
+.ledger-badge-res,
+.ledger-badge-rel {
+  background: var(--haru-honey-soft, #FFF3DB);
+  color: #9A5B13;
+}
+
+.ledger-badge-corr,
+.ledger-badge-rev {
+  background: #E2E8F0;
+  color: #475569;
+}
+
+.btn-reverse-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(197, 57, 74, 0.35);
+  background: #FFFFFF;
+  color: var(--haru-danger, #C5394A);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
 }

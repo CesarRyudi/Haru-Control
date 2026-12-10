@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { WasteReason } from "@prisma/client";
 import { Type } from "class-transformer";
 import { IsArray, IsEnum, IsNumber, IsOptional, IsString, ValidateNested } from "class-validator";
@@ -165,6 +165,22 @@ export class StockController {
   @Get("snapshot")
   async getSnapshot() {
     return this.stockService.getStockSnapshot();
+  }
+
+  @Get("history")
+  async getHistory(
+    @Query("productId") productId?: string,
+    @Query("limit") limit?: string
+  ) {
+    return this.stockService.getLedgerHistory(
+      productId,
+      limit ? Number(limit) : 40
+    );
+  }
+
+  @Post("ledger/:id/reverse")
+  async reverseLedgerEntry(@Param("id") id: string) {
+    return this.stockService.reverseLedgerEntry(id);
   }
 }
 

@@ -1,24 +1,39 @@
 import { useEffect, useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  Plus,
+  Copy,
+  Scale,
+  Pencil,
+  Trash2,
+  Search,
+  Link2,
+  AlertTriangle,
+} from "lucide-react";
 import api from "../services/api";
 import { FloatingActionButton, NumberInput, Toast } from "@haru-control/ui";
 import {
+  formatCurrency,
+  formatProductYieldBadge,
   getCompatibleUnitsForProduct,
   convertProductQuantity,
   convertQuantity,
   normalizeUnit,
   getUnitDimension,
   getRecommendedStepForUnit,
+  getParentRecipeBatchFactor,
 } from "@haru-control/utils";
-import { Product } from "@haru-control/types";
+import { Product, RecipeDetailsResponse, RecipeUsedInItem } from "@haru-control/types";
 import "./Products.css";
 
-interface RecipeItem {
+interface RecipeItemView {
   id: string;
   childId: string;
   quantity: number;
   unit: string;
   child: Product;
+  estimatedCost?: number;
 }
 
 const YIELD_UNITS = [
@@ -29,15 +44,29 @@ const YIELD_UNITS = [
   { value: "un", label: "un (unidades)" },
 ];
 
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (typeof error === "object" && error !== null && "response" in error) {
+    const resp = (error as { response?: { data?: { message?: string | string[] } } }).response;
+    const msg = resp?.data?.message;
+    if (Array.isArray(msg)) return msg.join(" • ");
+    if (typeof msg === "string" && msg.trim()) return msg;
+  }
+  return fallback;
+}
+
 export default function ProductRecipe() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [product, setProduct] = useState<Product | null>(null);
-  const [recipe, setRecipe] = useState<RecipeItem[]>([]);
+  const [recipe, setRecipe] = useState<RecipeItemView[]>([]);
+  const [usedIn, setUsedIn] = useState<RecipeUsedInItem[]>([]);
+  const [costSummary, setCostSummary] = useState<RecipeDetailsResponse["costSummary"] | null>(null);
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<RecipeItem | null>(null);
+  const [editingItem, setEditingItem] = useState<RecipeItemView | null>(null);
+  const [ingredientSearch, setIngredientSearch] = useState("");
+  const [keepAdding, setKeepAdding] = useState(false);
   const [formData, setFormData] = useState({ childId: "", quantity: 1, unit: "un" });
 
   const [isYieldModalOpen, setIsYieldModalOpen] = useState(false);
@@ -46,6 +75,11 @@ export default function ProductRecipe() {
     recipeYieldUnit: "g",
   });
 
+  const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
+  const [copySourceId, setCopySourceId] = useState("");
+  const [copyMode, setCopyMode] = useState<"merge" | "replace">("merge");
+  const [copyLoading, setCopyLoading] = useState(false);
+
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
   useEffect(() => {
@@ -53,21 +87,25 @@ export default function ProductRecipe() {
   }, [id]);
 
   const loadData = async () => {
+    if (!id) return;
     try {
-      const [productRes, recipeRes, allProductsRes] = await Promise.all([
+      const [productRes, detailsRes, allProductsRes] = await Promise.all([
         api.get(`/products/${id}`),
-        api.get(`/products/${id}/recipe`),
-        api.get(`/products`),
+        api.get<RecipeDetailsResponse>(`/products/${id}/recipe/details`),
+        api.get<Product[]>(`/products`),
       ]);
       setProduct(productRes.data);
-      setRecipe(recipeRes.data);
+      setRecipe(detailsRes.data?.items || []);
+      setUsedIn(detailsRes.data?.usedIn || []);
+      setCostSummary(detailsRes.data?.costSummary || null);
 
-      const eligibleProducts = allProductsRes.data
+      const eligibleProducts = (allProductsRes.data || [])
         .filter((p: Product) => p.id !== id)
         .sort((a: Product, b: Product) => a.name.localeCompare(b.name));
       setAvailableProducts(eligibleProducts);
     } catch (error) {
       console.error("Erro ao carregar dados:", error);
+      setToast({ message: "Erro ao carregar receita.", type: "error" });
     }
   };
 
@@ -103,9 +141,20 @@ export default function ProductRecipe() {
     return Math.round(totalGrams * 100) / 100;
   }, [recipe]);
 
+  const filteredAvailableProducts = useMemo(() => {
+    const q = ingredientSearch.trim().toLowerCase();
+    if (!q) return availableProducts;
+    return availableProducts.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        (p.category?.name || "").toLowerCase().includes(q) ||
+        (p.subcategory?.name || "").toLowerCase().includes(q)
+    );
+  }, [availableProducts, ingredientSearch]);
+
   const groupedAvailableProducts = useMemo(() => {
     const groups: Record<string, Product[]> = {};
-    availableProducts.forEach((p) => {
+    filteredAvailableProducts.forEach((p) => {
       let groupName = p.category?.name || "Sem Categoria";
       if (p.subcategory?.name) {
         groupName += ` > ${p.subcategory.name}`;
@@ -114,7 +163,12 @@ export default function ProductRecipe() {
       groups[groupName].push(p);
     });
     return groups;
-  }, [availableProducts]);
+  }, [filteredAvailableProducts]);
+
+  const copySourceCandidates = useMemo(
+    () => availableProducts.filter((p) => (p._count?.recipeItems ?? 0) > 0),
+    [availableProducts]
+  );
 
   const getDefaultUnitForChild = (child?: Product) => {
     if (!child) return "un";
@@ -126,7 +180,10 @@ export default function ProductRecipe() {
 
   const handleOpenAddModal = () => {
     setEditingItem(null);
-    const firstProduct = availableProducts[0];
+    setIngredientSearch("");
+    const existingIds = new Set(recipe.map((r) => r.childId));
+    const firstProduct =
+      availableProducts.find((p) => !existingIds.has(p.id)) || availableProducts[0];
     const defaultUnit = getDefaultUnitForChild(firstProduct);
     const defaultQty = defaultUnit === "g" || defaultUnit === "ml" ? 60 : 1;
     setFormData({
@@ -137,8 +194,9 @@ export default function ProductRecipe() {
     setIsModalOpen(true);
   };
 
-  const handleOpenEditModal = (item: RecipeItem) => {
+  const handleOpenEditModal = (item: RecipeItemView) => {
     setEditingItem(item);
+    setIngredientSearch("");
     const child = availableProducts.find((p) => p.id === item.childId) || item.child;
     const currentUnit = normalizeUnit(item.unit || child?.unit || "un");
     setFormData({
@@ -152,6 +210,7 @@ export default function ProductRecipe() {
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setEditingItem(null);
+    setIngredientSearch("");
   };
 
   const handleIngredientChange = (childId: string) => {
@@ -170,6 +229,16 @@ export default function ProductRecipe() {
     availableProducts.find((p) => p.id === formData.childId) || editingItem?.child;
   const compatibleUnits = getCompatibleUnitsForProduct(selectedChildProduct);
   const currentStep = getRecommendedStepForUnit(formData.unit);
+  const parentBatchFactor = getParentRecipeBatchFactor(product);
+  const hasCustomYield =
+    product?.recipeYield != null &&
+    Number(product.recipeYield) > 0 &&
+    Boolean(product?.recipeYieldUnit);
+
+  const impactScopeLabel =
+    hasCustomYield && parentBatchFactor > 1
+      ? `por receita (${Number(product?.recipeYield)} ${normalizeUnit(product?.recipeYieldUnit)})`
+      : `por 1 ${product?.unit || "un"} produzida`;
 
   let conversionPreview: { text: string; extraInfo?: string; stockQty: number } | null = null;
   if (selectedChildProduct && formData.quantity > 0) {
@@ -206,11 +275,11 @@ export default function ProductRecipe() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.childId) {
-      alert("Selecione um ingrediente.");
+      setToast({ message: "Selecione um ingrediente.", type: "error" });
       return;
     }
     if (formData.quantity <= 0) {
-      alert("Informe uma quantidade maior que zero.");
+      setToast({ message: "Informe uma quantidade maior que zero.", type: "error" });
       return;
     }
 
@@ -224,18 +293,36 @@ export default function ProductRecipe() {
       if (editingItem) {
         await api.patch(`/products/${id}/recipe/${editingItem.id}`, payload);
         setToast({ message: "Ingrediente atualizado com sucesso!", type: "success" });
+        await loadData();
+        handleCloseModal();
       } else {
         await api.post(`/products/${id}/recipe`, payload);
         setToast({ message: "Ingrediente adicionado à receita!", type: "success" });
+        await loadData();
+        if (keepAdding) {
+          setIngredientSearch("");
+          const nextIds = new Set([...recipe.map((r) => r.childId), formData.childId]);
+          const nextCandidate = availableProducts.find((p) => !nextIds.has(p.id));
+          if (nextCandidate) {
+            const nextUnit = getDefaultUnitForChild(nextCandidate);
+            setFormData({
+              childId: nextCandidate.id,
+              quantity: nextUnit === "g" || nextUnit === "ml" ? 60 : 1,
+              unit: nextUnit,
+            });
+          } else {
+            handleCloseModal();
+          }
+        } else {
+          handleCloseModal();
+        }
       }
-      await loadData();
-      handleCloseModal();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Erro ao salvar ingrediente:", error);
-      alert(
-        error.response?.data?.message ||
-          "Erro ao salvar ingrediente na receita."
-      );
+      setToast({
+        message: getErrorMessage(error, "Erro ao salvar ingrediente na receita."),
+        type: "error",
+      });
     }
   };
 
@@ -250,7 +337,10 @@ export default function ProductRecipe() {
       }
     } catch (error) {
       console.error("Erro ao remover ingrediente:", error);
-      alert("Erro ao remover ingrediente");
+      setToast({
+        message: getErrorMessage(error, "Erro ao remover ingrediente."),
+        type: "error",
+      });
     }
   };
 
@@ -287,7 +377,10 @@ export default function ProductRecipe() {
       await loadData();
     } catch (error) {
       console.error("Erro ao salvar rendimento:", error);
-      alert("Erro ao salvar rendimento da receita.");
+      setToast({
+        message: getErrorMessage(error, "Erro ao salvar rendimento da receita."),
+        type: "error",
+      });
     }
   };
 
@@ -303,118 +396,200 @@ export default function ProductRecipe() {
       await loadData();
     } catch (error) {
       console.error("Erro ao limpar rendimento:", error);
+      setToast({
+        message: getErrorMessage(error, "Não foi possível remover o rendimento."),
+        type: "error",
+      });
     }
   };
 
-  const hasCustomYield =
-    product?.recipeYield != null &&
-    Number(product.recipeYield) > 0 &&
-    Boolean(product?.recipeYieldUnit);
+  const handleOpenCopyModal = () => {
+    setCopySourceId(copySourceCandidates[0]?.id || "");
+    setCopyMode("merge");
+    setIsCopyModalOpen(true);
+  };
+
+  const handleCopyRecipeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id || !copySourceId) return;
+    try {
+      setCopyLoading(true);
+      const res = await api.post(`/products/${id}/recipe/copy`, {
+        sourceProductId: copySourceId,
+        mode: copyMode,
+      });
+      const { copiedCount = 0, skippedCount = 0 } = res.data || {};
+      const detail =
+        skippedCount > 0
+          ? `${copiedCount} adicionados (${skippedCount} já existiam).`
+          : `${copiedCount} ingredientes copiados!`;
+      setToast({ message: `Receita copiada: ${detail}`, type: "success" });
+      setIsCopyModalOpen(false);
+      await loadData();
+    } catch (error) {
+      console.error("Erro ao copiar receita:", error);
+      setToast({
+        message: getErrorMessage(error, "Erro ao copiar receita."),
+        type: "error",
+      });
+    } finally {
+      setCopyLoading(false);
+    }
+  };
+
+  const yieldBadgeText = formatProductYieldBadge(product);
 
   return (
-    <div className="products-page">
-      <header
-        className="page-header"
-        style={{ display: "flex", alignItems: "center", gap: "12px" }}
-      >
+    <div className="products-page recipe-page">
+      <header className="page-header recipe-header">
         <button
+          type="button"
+          className="recipe-back-btn"
           onClick={() => navigate("/products")}
-          style={{
-            background: "none",
-            border: "none",
-            fontSize: "24px",
-            cursor: "pointer",
-            color: "#667eea",
-          }}
+          aria-label="Voltar para Produtos"
         >
-          &larr;
+          <ArrowLeft size={20} />
         </button>
         <div style={{ flex: 1 }}>
-          <h1 style={{ marginBottom: "4px" }}>Receita / Ficha Técnica</h1>
-          <p style={{ color: "#666", margin: 0, fontWeight: 500 }}>
+          <h1 style={{ marginBottom: "2px" }}>Receita / Ficha Técnica</h1>
+          <p className="recipe-subtitle">
             {product?.name}{" "}
             {product?.unit ? (
-              <span style={{ color: "#94a3b8", fontSize: "13px" }}>
-                (Estoque em {product.unit})
-              </span>
+              <span className="recipe-subtitle-unit">(Estoque em {product.unit})</span>
             ) : null}
           </p>
         </div>
       </header>
 
-      {/* Card de Peso / Rendimento da Receita (Ex: 1 Massa = 1600g) */}
-      <div
-        style={{
-          margin: "0 0 20px",
-          padding: "14px 16px",
-          background: hasCustomYield ? "#eef2ff" : "#f8fafc",
-          border: `1px solid ${hasCustomYield ? "#c7d2fe" : "#e2e8f0"}`,
-          borderRadius: "12px",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: "12px",
-          flexWrap: "wrap",
-        }}
-      >
+      {/* Ações diretas de 1 toque */}
+      <div className="recipe-quick-actions">
+        <button
+          type="button"
+          className="recipe-action-btn primary"
+          onClick={handleOpenAddModal}
+        >
+          <Plus size={15} />
+          <span>Ingrediente</span>
+        </button>
+        <button
+          type="button"
+          className="recipe-action-btn"
+          onClick={handleOpenCopyModal}
+          disabled={copySourceCandidates.length === 0}
+          title={
+            copySourceCandidates.length === 0
+              ? "Cadastre outra receita primeiro para poder copiar"
+              : "Copiar ingredientes de outra receita"
+          }
+        >
+          <Copy size={15} />
+          <span>Copiar Receita</span>
+        </button>
+        <button
+          type="button"
+          className="recipe-action-btn"
+          onClick={handleOpenYieldModal}
+        >
+          <Scale size={15} />
+          <span>Rendimento</span>
+        </button>
+      </div>
+
+      {/* Resumo de CMV, Margem e Peso Total */}
+      {recipe.length > 0 && costSummary && (
+        <div className="recipe-summary-grid">
+          <div className="recipe-metric-card">
+            <span className="recipe-metric-label">
+              {parentBatchFactor > 1 ? "Custo da Receita" : "Custo (CMV)"}
+            </span>
+            <strong className="recipe-metric-value">
+              {formatCurrency(parentBatchFactor > 1 ? costSummary.batchCost : costSummary.unitCost)}
+            </strong>
+            {parentBatchFactor > 1 && (
+              <span className="recipe-metric-sub">
+                {formatCurrency(costSummary.unitCost)} / {product?.unit || "un"}
+              </span>
+            )}
+          </div>
+
+          <div className="recipe-metric-card">
+            <span className="recipe-metric-label">Peso dos Itens</span>
+            <strong className="recipe-metric-value">
+              {calculatedRecipeWeightGrams > 0 ? `${calculatedRecipeWeightGrams} g` : "—"}
+            </strong>
+            <span className="recipe-metric-sub">
+              {recipe.length} {recipe.length === 1 ? "item" : "itens"}
+            </span>
+          </div>
+
+          {costSummary.sellingPrice > 0 && (
+            <div className="recipe-metric-card">
+              <span className="recipe-metric-label">Margem Bruta</span>
+              <strong
+                className={`recipe-metric-value ${
+                  costSummary.marginAmount < 0 ? "negative" : "positive"
+                }`}
+              >
+                {formatCurrency(costSummary.marginAmount)}
+              </strong>
+              <span className="recipe-metric-sub">
+                {costSummary.marginPercent != null ? `${costSummary.marginPercent}%` : "—"} (venda{" "}
+                {formatCurrency(costSummary.sellingPrice)})
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {recipe.length > 0 && costSummary?.hasZeroPriceIngredients && (
+        <div className="recipe-zero-price-note">
+          <AlertTriangle size={14} />
+          <span>
+            Algum insumo desta receita está com preço R$ 0,00 — atualize o custo nos insumos para um CMV exato.
+          </span>
+        </div>
+      )}
+
+      {/* Card de Peso / Rendimento da Receita */}
+      <div className={`recipe-yield-card ${hasCustomYield ? "configured" : ""}`}>
         <div style={{ flex: 1, minWidth: "200px" }}>
-          <div
-            style={{
-              fontSize: "13px",
-              fontWeight: 700,
-              color: hasCustomYield ? "#3730a3" : "#475569",
-              marginBottom: "4px",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-            }}
-          >
-            <span>⚖️ Peso / Rendimento da Receita</span>
+          <div className="recipe-yield-title">
+            <Scale size={15} />
+            <span>Peso / Rendimento da Receita</span>
           </div>
           {hasCustomYield ? (
-            <p style={{ margin: 0, fontSize: "14px", color: "#1e1b4b" }}>
-              1 receita ({product?.unit || "un"}) equivale a{" "}
-              <strong>
-                {Number(product?.recipeYield)} {product?.recipeYieldUnit}
-              </strong>
-              <span style={{ display: "block", fontSize: "12px", color: "#4f46e5", marginTop: "2px" }}>
-                ✓ Permite usar este item em gramas/quilos dentro de outras receitas (ex: 60g por cookie).
+            <p className="recipe-yield-desc">
+              <strong>{yieldBadgeText || `${Number(product?.recipeYield)} ${product?.recipeYieldUnit}`}</strong>{" "}
+              ({Number(product?.recipeYield)} {product?.recipeYieldUnit})
+              <span className="recipe-yield-hint">
+                Permite usar este item em gramas/quilos dentro de outras receitas e atalhos rápidos no Estoque.
               </span>
             </p>
           ) : (
-            <p style={{ margin: 0, fontSize: "12.5px", color: "#64748b" }}>
-              Se este produto for uma <strong>Massa / Base</strong> (ex: 1 massa pesa 1600g), defina o peso total aqui para conseguir usar em <strong>gramas (ex: 60g)</strong> na receita dos cookies.
+            <p className="recipe-yield-desc muted">
+              Se este produto for uma <strong>Massa / Base</strong> (ex: 1 massa pesa 1600g) ou uma receita em lote (ex: rende 20 un), defina o rendimento aqui.
             </p>
           )}
         </div>
         <button
           type="button"
           onClick={handleOpenYieldModal}
-          style={{
-            padding: "8px 14px",
-            borderRadius: "8px",
-            border: hasCustomYield ? "1px solid #6366f1" : "1px solid #cbd5e1",
-            background: hasCustomYield ? "#ffffff" : "#4f46e5",
-            color: hasCustomYield ? "#4f46e5" : "#ffffff",
-            fontWeight: 600,
-            fontSize: "13px",
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-          }}
+          className={`recipe-yield-btn ${hasCustomYield ? "outline" : "solid"}`}
         >
-          {hasCustomYield ? "✏️ Editar Peso" : "⚖️ Definir Peso (ex: 1600g)"}
+          {hasCustomYield ? "Editar Peso" : "Definir Peso (ex: 1600g)"}
         </button>
       </div>
 
+      {/* Lista de Ingredientes */}
       <div className="products-list">
         {recipe.length === 0 ? (
-          <p style={{ textAlign: "center", padding: "40px", color: "#999" }}>
-            Nenhum ingrediente adicionado. Toque no botão ＋ para adicionar.
+          <p className="products-empty-msg">
+            Nenhum ingrediente adicionado. Toque em "+ Ingrediente" ou copie uma receita existente.
           </p>
         ) : (
           <>
-            <p style={{ fontSize: "12.5px", color: "#64748b", margin: "0 0 10px" }}>
-              💡 Toque em qualquer ingrediente abaixo para <strong>editar a quantidade ou unidade</strong>:
+            <p className="recipe-list-hint">
+              Toque em qualquer ingrediente para editar quantidade ou unidade:
             </p>
             <div className="products-grid">
               {recipe.map((item) => {
@@ -450,53 +625,36 @@ export default function ProductRecipe() {
                         justifyContent: "space-between",
                         alignItems: "center",
                         width: "100%",
+                        gap: "8px",
                       }}
                     >
                       <div style={{ textAlign: "left", flex: 1 }}>
-                        <h3 style={{ fontSize: "1.05em", marginBottom: "4px" }}>
+                        <h3 style={{ fontSize: "1em", marginBottom: "4px" }}>
                           {item.child?.name}
                         </h3>
-                        <p
-                          style={{
-                            color: "#667eea",
-                            fontWeight: 600,
-                            margin: 0,
-                            fontSize: "15px",
-                          }}
-                        >
+                        <p className="recipe-item-qty">
                           {Number(item.quantity)} {recipeUnit}
+                          {item.estimatedCost != null && item.estimatedCost > 0 && (
+                            <span className="recipe-item-cost">
+                              · {formatCurrency(item.estimatedCost)}
+                            </span>
+                          )}
                         </p>
                         {hasConversion && convertedDesc && (
-                          <p
-                            style={{
-                              color: "#64748b",
-                              fontSize: "12px",
-                              margin: "2px 0 0",
-                            }}
-                          >
-                            {convertedDesc}
-                          </p>
+                          <p className="recipe-item-converted">{convertedDesc}</p>
                         )}
                       </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleOpenEditModal(item);
                           }}
-                          style={{
-                            background: "#f1f5f9",
-                            border: "none",
-                            borderRadius: "6px",
-                            color: "#475569",
-                            fontSize: "15px",
-                            cursor: "pointer",
-                            padding: "6px 8px",
-                          }}
+                          className="recipe-icon-btn"
                           title="Editar ingrediente"
                         >
-                          ✏️
+                          <Pencil size={15} />
                         </button>
                         <button
                           type="button"
@@ -504,17 +662,10 @@ export default function ProductRecipe() {
                             e.stopPropagation();
                             handleDelete(item.id);
                           }}
-                          style={{
-                            background: "none",
-                            border: "none",
-                            color: "#e74c3c",
-                            fontSize: "18px",
-                            cursor: "pointer",
-                            padding: "6px",
-                          }}
+                          className="recipe-icon-btn danger"
                           title="Remover ingrediente"
                         >
-                          🗑️
+                          <Trash2 size={15} />
                         </button>
                       </div>
                     </div>
@@ -526,6 +677,31 @@ export default function ProductRecipe() {
         )}
       </div>
 
+      {/* Onde este produto é usado (Uso Reverso / usedIn) */}
+      {usedIn.length > 0 && (
+        <div className="recipe-used-in-card">
+          <div className="recipe-used-in-title">
+            <Link2 size={15} />
+            <span>Usado como ingrediente em ({usedIn.length})</span>
+          </div>
+          <div className="recipe-used-in-chips">
+            {usedIn.map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                className="recipe-used-in-chip"
+                onClick={() => navigate(`/products/${u.parentId}/recipe`)}
+              >
+                <strong>{u.parentName}</strong>
+                <span>
+                  {u.quantity} {u.unit}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Modal de Adicionar / Editar Ingrediente */}
       {isModalOpen && (
         <div className="modal-overlay" onClick={handleCloseModal}>
@@ -534,6 +710,41 @@ export default function ProductRecipe() {
             <form onSubmit={handleSubmit}>
               <div className="form-group">
                 <label>Ingrediente / Insumo / Massa</label>
+                <div className="recipe-ing-search-wrap">
+                  <Search size={14} className="recipe-ing-search-icon" />
+                  <input
+                    type="text"
+                    className="recipe-ing-search-input"
+                    placeholder="Filtrar por nome ou categoria..."
+                    value={ingredientSearch}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setIngredientSearch(val);
+                      const matches = availableProducts.filter(
+                        (p) =>
+                          p.name.toLowerCase().includes(val.trim().toLowerCase()) ||
+                          (p.category?.name || "").toLowerCase().includes(val.trim().toLowerCase())
+                      );
+                      if (matches.length > 0 && !matches.some((m) => m.id === formData.childId)) {
+                        handleIngredientChange(matches[0].id);
+                      }
+                    }}
+                  />
+                </div>
+                {ingredientSearch.trim() && filteredAvailableProducts.length > 0 && (
+                  <div className="recipe-quick-matches">
+                    {filteredAvailableProducts.slice(0, 6).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`recipe-match-pill ${formData.childId === p.id ? "active" : ""}`}
+                        onClick={() => handleIngredientChange(p.id)}
+                      >
+                        {p.name} ({p.unit || "un"})
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <select
                   value={formData.childId}
                   onChange={(e) => handleIngredientChange(e.target.value)}
@@ -543,24 +754,20 @@ export default function ProductRecipe() {
                   <option value="" disabled>
                     Selecione...
                   </option>
-                  {Object.entries(groupedAvailableProducts).map(
-                    ([groupName, groupItems]) => (
-                      <optgroup key={groupName} label={groupName}>
-                        {groupItems.map((p) => {
-                          const yieldLabel =
-                            p.recipeYield && Number(p.recipeYield) > 0 && p.recipeYieldUnit
-                              ? ` • 1 ${normalizeUnit(p.unit) === "un" ? "un" : "receita"} = ${Number(p.recipeYield)}${p.recipeYieldUnit}`
-                              : "";
-                          return (
-                            <option key={p.id} value={p.id}>
-                              {p.name} (Estoque em {p.unit || "un"}
-                              {yieldLabel})
-                            </option>
-                          );
-                        })}
-                      </optgroup>
-                    )
-                  )}
+                  {Object.entries(groupedAvailableProducts).map(([groupName, groupItems]) => (
+                    <optgroup key={groupName} label={groupName}>
+                      {groupItems.map((p) => {
+                        const badge = formatProductYieldBadge(p);
+                        const yieldLabel = badge ? ` • ${badge}` : "";
+                        return (
+                          <option key={p.id} value={p.id}>
+                            {p.name} (Estoque em {p.unit || "un"}
+                            {yieldLabel})
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  ))}
                 </select>
               </div>
 
@@ -568,24 +775,9 @@ export default function ProductRecipe() {
                 normalizeUnit(selectedChildProduct.unit) === "un" &&
                 (!selectedChildProduct.recipeYield ||
                   Number(selectedChildProduct.recipeYield) <= 0) && (
-                  <div
-                    style={{
-                      padding: "10px 12px",
-                      background: "#fffbeb",
-                      border: "1px solid #fde68a",
-                      borderRadius: "8px",
-                      fontSize: "12.5px",
-                      color: "#92400e",
-                      marginBottom: "14px",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: "8px",
-                    }}
-                  >
+                  <div className="recipe-yield-warning-box">
                     <span>
-                      ⚠️ <strong>{selectedChildProduct.name}</strong> está em{" "}
-                      <code>un</code> sem peso definido. É uma massa medida em gramas?
+                      <strong>{selectedChildProduct.name}</strong> está em <code>un</code> sem peso definido. É uma massa medida em gramas?
                     </span>
                     <button
                       type="button"
@@ -593,17 +785,7 @@ export default function ProductRecipe() {
                         handleCloseModal();
                         navigate(`/products/${selectedChildProduct.id}/recipe`);
                       }}
-                      style={{
-                        background: "#d97706",
-                        color: "#fff",
-                        border: "none",
-                        borderRadius: "6px",
-                        padding: "5px 10px",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                        whiteSpace: "nowrap",
-                      }}
+                      className="recipe-yield-warning-btn"
                     >
                       Definir peso lá
                     </button>
@@ -639,9 +821,7 @@ export default function ProductRecipe() {
                   <label>Unidade</label>
                   <select
                     value={formData.unit}
-                    onChange={(e) =>
-                      setFormData({ ...formData, unit: e.target.value })
-                    }
+                    onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
                     className="form-select"
                     required
                   >
@@ -655,34 +835,13 @@ export default function ProductRecipe() {
               </div>
 
               {(formData.unit === "g" || formData.unit === "ml") && (
-                <div
-                  style={{
-                    display: "flex",
-                    gap: "6px",
-                    marginBottom: "16px",
-                    flexWrap: "wrap",
-                  }}
-                >
+                <div className="recipe-preset-row">
                   {[30, 50, 60, 80, 100, 150, 200].map((preset) => (
                     <button
                       key={preset}
                       type="button"
-                      onClick={() =>
-                        setFormData((prev) => ({ ...prev, quantity: preset }))
-                      }
-                      style={{
-                        flex: 1,
-                        minWidth: "44px",
-                        padding: "5px 6px",
-                        background:
-                          formData.quantity === preset ? "#4f46e5" : "#f1f5f9",
-                        color: formData.quantity === preset ? "#fff" : "#334155",
-                        border: "1px solid #cbd5e1",
-                        borderRadius: "6px",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
+                      onClick={() => setFormData((prev) => ({ ...prev, quantity: preset }))}
+                      className={`recipe-preset-btn ${formData.quantity === preset ? "active" : ""}`}
                     >
                       {preset}
                       {formData.unit}
@@ -692,36 +851,30 @@ export default function ProductRecipe() {
               )}
 
               {conversionPreview && (
-                <div
-                  style={{
-                    padding: "10px 14px",
-                    background: "#f0fdf4",
-                    borderRadius: "8px",
-                    border: "1px solid #bbf7d0",
-                    fontSize: "13px",
-                    color: "#166534",
-                    marginBottom: "20px",
-                  }}
-                >
+                <div className="recipe-conversion-preview">
                   <div>
-                    💡 <strong>Impacto no estoque:</strong>{" "}
-                    {conversionPreview.text} por unidade produzida.
+                    <strong>Impacto no estoque:</strong> {conversionPreview.text}{" "}
+                    {impactScopeLabel}.
                   </div>
                   {conversionPreview.extraInfo && (
-                    <div
-                      style={{
-                        marginTop: "4px",
-                        fontSize: "12px",
-                        color: "#15803d",
-                      }}
-                    >
-                      🍪 {conversionPreview.extraInfo}
-                    </div>
+                    <div className="recipe-conversion-extra">{conversionPreview.extraInfo}</div>
                   )}
                 </div>
               )}
 
-              <div style={{ marginTop: "20px" }}>
+              {!editingItem && (
+                <label className="recipe-keep-adding-label">
+                  <input
+                    type="checkbox"
+                    checked={keepAdding}
+                    onChange={(e) => setKeepAdding(e.target.checked)}
+                    style={{ width: "auto", margin: 0 }}
+                  />
+                  <span>Continuar adicionando outros ingredientes sem fechar</span>
+                </label>
+              )}
+
+              <div style={{ marginTop: "18px" }}>
                 {editingItem && (
                   <div style={{ marginBottom: "10px" }}>
                     <button
@@ -730,22 +883,12 @@ export default function ProductRecipe() {
                       className="btn-danger-outline"
                       style={{ width: "100%" }}
                     >
-                      🗑️ Remover da Receita
+                      Remover da Receita
                     </button>
                   </div>
                 )}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "10px",
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={handleCloseModal}
-                    className="btn-secondary"
-                  >
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                  <button type="button" onClick={handleCloseModal} className="btn-secondary">
                     Cancelar
                   </button>
                   <button type="submit" className="btn-primary">
@@ -758,28 +901,96 @@ export default function ProductRecipe() {
         </div>
       )}
 
+      {/* Modal de Copiar Receita */}
+      {isCopyModalOpen && (
+        <div className="modal-overlay" onClick={() => setIsCopyModalOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Copiar Receita</h2>
+            <p style={{ fontSize: "13px", color: "var(--haru-text-muted)", marginTop: "-6px", marginBottom: "16px" }}>
+              Importe ingredientes de outro produto para <strong>{product?.name}</strong> e ajuste apenas o que mudar.
+            </p>
+            <form onSubmit={handleCopyRecipeSubmit}>
+              <div className="form-group">
+                <label>Copiar ingredientes de:</label>
+                <select
+                  className="form-select"
+                  value={copySourceId}
+                  onChange={(e) => setCopySourceId(e.target.value)}
+                  required
+                >
+                  <option value="" disabled>
+                    Selecione um produto com receita...
+                  </option>
+                  {copySourceCandidates.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p._count?.recipeItems} ingredientes)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {recipe.length > 0 && (
+                <div className="form-group">
+                  <label>Como aplicar na receita atual?</label>
+                  <div className="recipe-copy-modes">
+                    <label className="recipe-copy-radio">
+                      <input
+                        type="radio"
+                        name="copyMode"
+                        checked={copyMode === "merge"}
+                        onChange={() => setCopyMode("merge")}
+                        style={{ width: "auto", margin: 0 }}
+                      />
+                      <span>Mesclar (manter os atuais e adicionar novos)</span>
+                    </label>
+                    <label className="recipe-copy-radio">
+                      <input
+                        type="radio"
+                        name="copyMode"
+                        checked={copyMode === "replace"}
+                        onChange={() => setCopyMode("replace")}
+                        style={{ width: "auto", margin: 0 }}
+                      />
+                      <span>Substituir receita atual inteira</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "20px" }}>
+                <button
+                  type="button"
+                  onClick={() => setIsCopyModalOpen(false)}
+                  className="btn-secondary"
+                  disabled={copyLoading}
+                >
+                  Cancelar
+                </button>
+                <button type="submit" className="btn-primary" disabled={copyLoading || !copySourceId}>
+                  {copyLoading ? "Copiando..." : "Copiar Receita"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Modal de Peso / Rendimento da Receita */}
       {isYieldModalOpen && (
         <div className="modal-overlay" onClick={() => setIsYieldModalOpen(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2>⚖️ Peso / Rendimento da Receita</h2>
-            <p style={{ fontSize: "13px", color: "#64748b", marginTop: "-4px", marginBottom: "16px" }}>
+            <h2>Peso / Rendimento da Receita</h2>
+            <p style={{ fontSize: "13px", color: "var(--haru-text-muted)", marginTop: "-4px", marginBottom: "16px" }}>
               Informe quanto pesa ou rende <strong>1 receita / unidade</strong> de{" "}
-              <strong>{product?.name}</strong> (ex: uma batelada de massa rende 1600g).
+              <strong>{product?.name}</strong> (ex: 1 massa rende 1600g, ou 1 receita rende 20 un).
             </p>
             <form onSubmit={handleSaveYield}>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1.3fr 1fr",
-                  gap: "12px",
-                }}
-              >
+              <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: "12px" }}>
                 <div className="form-group">
                   <label>Peso / Rendimento Total</label>
                   <NumberInput
                     step="any"
-                    buttonStep={100}
+                    buttonStep={yieldFormData.recipeYieldUnit === "un" ? 1 : 100}
                     min="0"
                     value={yieldFormData.recipeYield}
                     onChange={(e) =>
@@ -822,31 +1033,13 @@ export default function ProductRecipe() {
                       recipeYieldUnit: "g",
                     })
                   }
-                  style={{
-                    width: "100%",
-                    padding: "10px",
-                    marginBottom: "16px",
-                    borderRadius: "8px",
-                    border: "1px dashed #6366f1",
-                    background: "#eef2ff",
-                    color: "#4338ca",
-                    fontWeight: 600,
-                    fontSize: "13px",
-                    cursor: "pointer",
-                  }}
+                  className="recipe-sum-btn"
                 >
-                  ⚡ Usar soma dos ingredientes desta receita ({calculatedRecipeWeightGrams} g)
+                  Usar soma dos ingredientes desta receita ({calculatedRecipeWeightGrams} g)
                 </button>
               )}
 
-              <div
-                style={{
-                  display: "flex",
-                  gap: "6px",
-                  marginBottom: "20px",
-                  flexWrap: "wrap",
-                }}
-              >
+              <div className="recipe-preset-row">
                 {[1000, 1200, 1500, 1600, 2000, 5000].map((preset) => (
                   <button
                     key={preset}
@@ -857,25 +1050,11 @@ export default function ProductRecipe() {
                         recipeYieldUnit: "g",
                       })
                     }
-                    style={{
-                      flex: 1,
-                      padding: "6px 8px",
-                      background:
-                        yieldFormData.recipeYield === preset &&
-                        yieldFormData.recipeYieldUnit === "g"
-                          ? "#4f46e5"
-                          : "#f1f5f9",
-                      color:
-                        yieldFormData.recipeYield === preset &&
-                        yieldFormData.recipeYieldUnit === "g"
-                          ? "#fff"
-                          : "#334155",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "6px",
-                      fontSize: "12px",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    }}
+                    className={`recipe-preset-btn ${
+                      yieldFormData.recipeYield === preset && yieldFormData.recipeYieldUnit === "g"
+                        ? "active"
+                        : ""
+                    }`}
                   >
                     {preset}g
                   </button>
@@ -895,13 +1074,7 @@ export default function ProductRecipe() {
                     </button>
                   </div>
                 )}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "10px",
-                  }}
-                >
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
                   <button
                     type="button"
                     onClick={() => setIsYieldModalOpen(false)}
@@ -925,6 +1098,11 @@ export default function ProductRecipe() {
             icon: "➕",
             label: "Adicionar Ingrediente",
             onClick: () => handleOpenAddModal(),
+          },
+          {
+            icon: "📋",
+            label: "Copiar Receita",
+            onClick: () => handleOpenCopyModal(),
           },
           {
             icon: "⚖️",

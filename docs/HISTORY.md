@@ -918,3 +918,34 @@
   - `npm test`: 4 suítes e 24 testes unitários Jest aprovados com 100% de sucesso.
   - `npx playwright test`: **16/16 testes E2E aprovados (39.4s)** em emulação mobile (`Pixel 7`), validando todos os fluxos ponta a ponta (Auth, Kanban, Swipe, Histórico, Descarte, Insights, Subcategorias, Divulgar Cardápio, Sugestão de Fornada, Pix e Rendimento de Receitas).
 - **Documentação Atualizada:** [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).
+
+
+---
+
+### [2026-12-10] Hardening Pré-Produção, Z-Index Global e Fechamento Completo do Fluxo de Receitas (BOM)
+
+- **Contexto:** Auditoria completa pré-produção e revisão ponta a ponta de todo o fluxo de Ficha Técnica / Receitas (BOM) antes do deploy para `production`. Corrigidos o bloqueador crítico de variáveis Vite no `Dockerfile.mobile`, o conflito global de `z-index` em modais, todos os bugs identificados no motor de receitas/rendimento/fornada, validação prática dos bugs pendentes (`BUG-011` e `BUG-012`) e adição das melhorias operacionais de cozinha em Dev.
+- **Implementações Realizadas:**
+  - **1. Deploy Seguro (`Dockerfile.mobile`):**
+    - Declarados `ARG` e `ENV` para `VITE_PIX_KEY`, `VITE_PIX_NAME`, `VITE_PIX_CITY` e `VITE_CATALOG_URL` antes do build Vite, prevenindo queda nos fallbacks genéricos em produção no Coolify.
+  - **2. Correção Global de `z-index`:**
+    - Elevados `.modal-overlay`, `.order-modal-overlay` e `.cart-drawer-overlay` para `z-index: 2000` (`Products.css`, `Stock.css`, `Customers.css`, `OrderBoard.css`, `OrderForm.css`) acima de `BottomNavigation` e `FloatingActionButton` (`1000`), e `Toast.css` para `11000`.
+  - **3. Utilitários & Tipagem (`libs/utils/src/lib/unit-conversion.ts`, `libs/types/src/lib/types.ts`):**
+    - Criados `formatProductYieldBadge` e `formatStockYieldEquivalence` corrigindo exibição para `kg -> g` (ex: `1,6 kg` = `~1 receita`) e rendimento em `un` (ex: `20 un` = `~1 receita`, eliminando o bug `~400 un`).
+    - Criado `calculateRecursiveBomCost` para cálculo recursivo de CMV descendo sub-receitas (Cookie ➔ Massa sem preço ➔ Insumos) com proteção contra ciclos.
+  - **4. Backend: Integridade de Receitas, Cópia, CMV, Estorno & Fornada (`apps/api`):**
+    - Migration aditiva `20261210221322_add_ledger_batch_id` adicionando `batch_id` indexado em `ledger_entries`.
+    - `ProductsService` / `ProductsController`: validação de `quantity > 0`, bloqueio de auto-referência e ciclos indiretos (`A -> B -> A`), proteção contra alteração de `unit`/`recipeYield` que quebre receitas dependentes (`usedIn`), tratamento limpo de `P2003` na exclusão, `_count` (`recipeItems`/`usedIn`) nas listagens, e novos endpoints `GET /products/:id/recipe/details` (CMV, margem, peso, `usedIn`) e `POST /products/:id/recipe/copy` (`merge`/`replace`).
+    - `StockService` / `StockController`: `batchId` vinculando `MANUFACTURING_PRODUCTION` e `MANUFACTURING_CONSUMPTION`, CMV recursivo em `getWasteHistory`, eliminação de N+1 queries em `getStockSnapshot()` via `groupBy`, e novos endpoints `GET /stock/history` e `POST /stock/ledger/:id/reverse` para estorno contábil imutável (ADR-01).
+    - `BakingSuggestionService`: consolidação de demanda de insumos/massas compartilhados entre todos os cookies sugeridos (`consolidatedIngredients`, `batchesNeeded`, `batchesMissing`).
+  - **5. Frontend Mobile (`Products.tsx`, `ProductRecipe.tsx`, `Stock.tsx`, `BakingSuggestionModal.tsx`):**
+    - `Products.tsx`: busca, filtros (`Todos`, `Venda`, `Insumos`, `Com Receita`, `Sem Receita`), botão direto `Receita (N)` nos cards, opção `un` no rendimento e `Toast` no lugar de `alert()`.
+    - `ProductRecipe.tsx`: visual Haru Original, ações de 1 toque (`+ Ingrediente`, `Copiar Receita`, `Rendimento`), resumo de **CMV / Margem / Peso**, busca + adição contínua de ingredientes, seção **"Usado como ingrediente em"**, modal **Copiar Receita** e grade em 1 coluna sem overflow horizontal.
+    - `Stock.tsx`: abas `Entrada / Produção` vs `Ajuste de Saldo` no modal, preview ao vivo de baixa de insumos (BOM) destacando faltas, filtros rápidos, exibição correta de múltiplos avisos e modal **Histórico / Estornar**.
+    - `BakingSuggestionModal.tsx`: painel consolidado de insumos/massas da fornada inteira e cópia para WhatsApp unificada sem duplicidades.
+- **Validação & Testes:**
+  - `npm run lint`: 0 erros.
+  - `npm test` (Jest): 4 suítes e **32/32 testes unitários** aprovados (incluindo `BUG-011`, `BUG-012`, ciclos, integridade de unidade, CMV recursivo, consolidação de fornada e estorno atômico).
+  - `npm run build`: 4/4 targets compilados com sucesso.
+  - `npx playwright test`: **17/17 testes E2E** aprovados em emulação mobile (`Pixel 7`), validando `z-index`, CMV recursivo, cópia de receita, uso reverso, baixa real de insumos no PostgreSQL (`BUG-012`) e estorno atômico.
+- **Documentação Atualizada:** [docs/BUGS.md](docs/BUGS.md), [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).

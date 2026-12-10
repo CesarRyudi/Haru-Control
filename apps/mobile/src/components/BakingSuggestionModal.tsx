@@ -112,6 +112,7 @@ export default function BakingSuggestionModal({
   // Expansão de detalhes dia a dia
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [showAllProducts, setShowAllProducts] = useState(false);
+  const [showAllIngredients, setShowAllIngredients] = useState(false);
 
   // Modal de Fornada (Nested Sheet)
   const [isBakeModalOpen, setIsBakeModalOpen] = useState(false);
@@ -279,18 +280,36 @@ export default function BakingSuggestionModal({
       });
     }
 
-    const missingBoms = data.items.filter(
-      (i) => i.suggestedBake > 0 && !i.hasSufficientIngredients && i.missingIngredients.length > 0
+    const consolidatedMissing = (data.consolidatedIngredients || []).filter(
+      (ing) => ing.missing > 0
     );
 
-    if (missingBoms.length > 0) {
+    if (consolidatedMissing.length > 0) {
       lines.push(``);
-      lines.push(`⚠️ *Insumos em falta detectados:*`);
-      missingBoms.forEach((mItem) => {
-        mItem.missingIngredients.forEach((m) => {
-          lines.push(`  - ${m.productName}: falta ${m.missing} ${m.unit}`);
-        });
+      lines.push(`⚠️ *Insumos / Massas em falta (consolidado da fornada):*`);
+      consolidatedMissing.forEach((m) => {
+        const batchHint =
+          m.batchesMissing && m.batchesMissing > 0
+            ? ` (~${m.batchesMissing} ${m.batchesMissing === 1 ? "receita" : "receitas"})`
+            : "";
+        lines.push(
+          `  - ${m.productName}: falta ${m.missing} ${m.unit}${batchHint} (precisa ${m.required}, disp. ${m.available})`
+        );
       });
+    } else {
+      const missingBoms = data.items.filter(
+        (i) => i.suggestedBake > 0 && !i.hasSufficientIngredients && i.missingIngredients.length > 0
+      );
+
+      if (missingBoms.length > 0) {
+        lines.push(``);
+        lines.push(`⚠️ *Insumos em falta detectados:*`);
+        missingBoms.forEach((mItem) => {
+          mItem.missingIngredients.forEach((m) => {
+            lines.push(`  - ${m.productName}: falta ${m.missing} ${m.unit}`);
+          });
+        });
+      }
     }
 
     const textToCopy = lines.join("\n");
@@ -359,9 +378,11 @@ export default function BakingSuggestionModal({
         notes: `Fornada sugerida (${data?.startDate} a ${data?.targetDate})`,
       });
 
-      if (res.data?.warnings && res.data.warnings.length > 0) {
+      const warnings: string[] = res.data?.warnings || [];
+      if (warnings.length > 0) {
+        const extra = warnings.length > 1 ? ` (+${warnings.length - 1} insumo(s) em falta)` : "";
         onToast?.(
-          `Fornada registrada! ${res.data.warnings[0]}`,
+          `Fornada registrada! ${warnings[0]}${extra}`,
           "error"
         );
       } else {
@@ -370,9 +391,13 @@ export default function BakingSuggestionModal({
       setIsBakeModalOpen(false);
       onStockUpdated();
       loadSuggestions();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Erro ao registrar fornada:", err);
-      onToast?.("Erro ao registrar fornada no estoque.", "error");
+      const apiMsg =
+        typeof err === "object" && err !== null && "response" in err
+          ? (err as { response?: { data?: { message?: string } } }).response?.data?.message
+          : undefined;
+      onToast?.(apiMsg || "Erro ao registrar fornada no estoque.", "error");
     } finally {
       setBakingLoading(false);
     }
@@ -517,6 +542,86 @@ export default function BakingSuggestionModal({
                 )}
               </div>
             </div>
+
+            {/* Resumo Consolidado de Insumos / Massas da Fornada Inteira */}
+            {!loading &&
+              data?.consolidatedIngredients &&
+              data.consolidatedIngredients.length > 0 && (() => {
+                const missingList = data.consolidatedIngredients.filter((i) => i.missing > 0);
+                const visibleList = showAllIngredients
+                  ? data.consolidatedIngredients
+                  : missingList.length > 0
+                  ? missingList
+                  : data.consolidatedIngredients.slice(0, 4);
+
+                return (
+                  <div
+                    className={`baking-consolidated-box ${
+                      missingList.length > 0 ? "has-shortage" : "all-ok"
+                    }`}
+                  >
+                    <div className="baking-consolidated-header">
+                      <div>
+                        <strong>
+                          {missingList.length > 0
+                            ? `⚠️ Insumos / Massas em falta na fornada (${missingList.length})`
+                            : `✅ Insumos / Massas da fornada (${data.consolidatedIngredients.length})`}
+                        </strong>
+                        <span className="baking-consolidated-sub">
+                          Demanda somada de todos os sabores sugeridos
+                        </span>
+                      </div>
+                      {data.consolidatedIngredients.length > visibleList.length ||
+                      showAllIngredients ? (
+                        <button
+                          type="button"
+                          className="baking-consolidated-toggle"
+                          onClick={() => setShowAllIngredients((v) => !v)}
+                        >
+                          {showAllIngredients
+                            ? "Ver menos"
+                            : `Ver todos (${data.consolidatedIngredients.length})`}
+                        </button>
+                      ) : null}
+                    </div>
+                    <ul className="baking-consolidated-list">
+                      {visibleList.map((ing) => (
+                        <li
+                          key={ing.productId}
+                          className={`baking-consolidated-item ${
+                            ing.missing > 0 ? "shortage" : ""
+                          }`}
+                        >
+                          <div className="baking-consolidated-name">
+                            <strong>{ing.productName}</strong>
+                            {ing.batchesNeeded != null && ing.batchesNeeded > 0 && (
+                              <span className="baking-consolidated-batch">
+                                (~{ing.batchesNeeded}{" "}
+                                {ing.batchesNeeded === 1 ? "receita" : "receitas"})
+                              </span>
+                            )}
+                          </div>
+                          <div className="baking-consolidated-nums">
+                            {ing.missing > 0 ? (
+                              <span className="shortage-text">
+                                Falta {ing.missing} {ing.unit}
+                                {ing.batchesMissing && ing.batchesMissing > 0
+                                  ? ` (~${ing.batchesMissing} rec.)`
+                                  : ""}
+                              </span>
+                            ) : (
+                              <span className="ok-text">OK</span>
+                            )}
+                            <span className="detail-text">
+                              Precisa {ing.required} · Disp. {ing.available} {ing.unit}
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })()}
 
             {/* Lista de Produtos */}
             {loading ? (

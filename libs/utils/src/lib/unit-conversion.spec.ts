@@ -4,6 +4,10 @@ import {
   convertProductQuantity,
   getParentRecipeBatchFactor,
   convertQuantityBetweenUnits,
+  formatProductYieldBadge,
+  formatStockYieldEquivalence,
+  calculateRecursiveBomCost,
+  CostableProduct,
 } from './unit-conversion';
 
 describe('Unit Conversion & Recipe Yield (Massa / Pacotes)', () => {
@@ -73,6 +77,70 @@ describe('Unit Conversion & Recipe Yield (Massa / Pacotes)', () => {
     // Produto em kg (Farinha)
     expect(convertQuantityBetweenUnits(1, 'kg', 'g', farinhaEmKg)).toBe(1000);
     expect(convertQuantityBetweenUnits(500, 'g', 'kg', farinhaEmKg)).toBe(0.5);
+  });
+
+  it('deve formatar corretamente badges e equivalência de estoque para un->g, kg->g e un->un', () => {
+    const massaEmKg = { unit: 'kg', recipeYield: 1600, recipeYieldUnit: 'g' };
+    const cookieEmLote = { unit: 'un', recipeYield: 20, recipeYieldUnit: 'un' };
+
+    expect(formatProductYieldBadge(massaEmUnidades)).toBe('1 un = 1600g');
+    expect(formatStockYieldEquivalence(1, massaEmUnidades)).toBe('~1600 g');
+
+    // Estoque em kg com rendimento em g: 1.6 kg = 1 receita (e não 0.001!)
+    expect(formatProductYieldBadge(massaEmKg)).toBe('1 receita = 1600g');
+    expect(formatStockYieldEquivalence(1.6, massaEmKg)).toBe('~1 receita');
+    expect(formatStockYieldEquivalence(3.2, massaEmKg)).toBe('~2 receitas');
+
+    // Receita que rende 20 unidades: 20 un = 1 receita (e não 400 un!)
+    expect(formatProductYieldBadge(cookieEmLote)).toBe('1 receita = 20un');
+    expect(formatStockYieldEquivalence(20, cookieEmLote)).toBe('~1 receita');
+    expect(formatStockYieldEquivalence(40, cookieEmLote)).toBe('~2 receitas');
+    expect(getParentRecipeBatchFactor(cookieEmLote)).toBe(20);
+  });
+
+  it('deve calcular CMV recursivo descendo sub-receitas (Cookie -> Massa sem preço -> Insumos) com proteção a ciclos', () => {
+    const farinha: CostableProduct = { id: 'farinha', unit: 'kg', price: 6, recipeItems: [] };
+    const manteiga: CostableProduct = { id: 'manteiga', unit: 'kg', price: 40, recipeItems: [] };
+    const gotas: CostableProduct = { id: 'gotas', unit: 'kg', price: 80, recipeItems: [] };
+    const massa: CostableProduct = {
+      id: 'massa',
+      unit: 'un',
+      price: 0, // Massa fabricada sem preço manual
+      recipeYield: 1600,
+      recipeYieldUnit: 'g',
+      recipeItems: [
+        { childId: 'farinha', quantity: 1000, unit: 'g', child: farinha }, // R$ 6,00
+        { childId: 'manteiga', quantity: 600, unit: 'g', child: manteiga }, // R$ 24,00
+      ],
+    }; // Custo da massa = R$ 30,00 por un (1600g)
+    const cookie: CostableProduct = {
+      id: 'cookie',
+      unit: 'un',
+      price: 14,
+      recipeItems: [
+        { childId: 'massa', quantity: 60, unit: 'g', child: massa }, // 60/1600 * 30 = R$ 1,125
+        { childId: 'gotas', quantity: 30, unit: 'g', child: gotas }, // 0.03 * 80 = R$ 2,40
+      ],
+    };
+
+    const map = new Map<string, CostableProduct>([
+      ['farinha', farinha],
+      ['manteiga', manteiga],
+      ['gotas', gotas],
+      ['massa', massa],
+      ['cookie', cookie],
+    ]);
+
+    const res = calculateRecursiveBomCost(cookie, map);
+    expect(res.usedRecipe).toBe(true);
+    expect(Number(res.unitCost.toFixed(3))).toBe(3.525);
+    expect(res.hasZeroPriceIngredients).toBe(false);
+
+    // Proteção contra ciclo A -> B -> A não deve estourar stack
+    const cicloA: CostableProduct = { id: 'a', unit: 'un', price: 5, recipeItems: [{ childId: 'b', quantity: 1, unit: 'un' }] };
+    const cicloB: CostableProduct = { id: 'b', unit: 'un', price: 5, recipeItems: [{ childId: 'a', quantity: 1, unit: 'un' }] };
+    const cycleMap = new Map<string, CostableProduct>([['a', cicloA], ['b', cicloB]]);
+    expect(() => calculateRecursiveBomCost(cicloA, cycleMap)).not.toThrow();
   });
 });
 

@@ -9,7 +9,7 @@ import {
   Query,
 } from "@nestjs/common";
 import { Type } from "class-transformer";
-import { IsNumber, IsOptional, IsString, IsBoolean } from "class-validator";
+import { IsIn, IsNumber, IsOptional, IsString, IsBoolean, Min } from "class-validator";
 import { ProductsService } from "./products.service";
 
 export class AddRecipeItemDto {
@@ -17,6 +17,7 @@ export class AddRecipeItemDto {
   childId: string;
 
   @IsNumber()
+  @Min(0.0001)
   @Type(() => Number)
   quantity: number;
 
@@ -31,6 +32,7 @@ export class UpdateRecipeItemDto {
   childId?: string;
 
   @IsNumber()
+  @Min(0.0001)
   @Type(() => Number)
   @IsOptional()
   quantity?: number;
@@ -38,6 +40,15 @@ export class UpdateRecipeItemDto {
   @IsString()
   @IsOptional()
   unit?: string;
+}
+
+export class CopyRecipeDto {
+  @IsString()
+  sourceProductId: string;
+
+  @IsOptional()
+  @IsIn(["merge", "replace"])
+  mode?: "merge" | "replace";
 }
 
 export class CreateProductDto {
@@ -164,6 +175,20 @@ export class ProductsController {
   @Get(":id/recipe")
   getRecipe(@Param("id") id: string) {
     return this.productsService.getRecipe(id);
+  }
+
+  @Get(":id/recipe/details")
+  getRecipeDetails(@Param("id") id: string) {
+    return this.productsService.getRecipeDetails(id);
+  }
+
+  @Post(":id/recipe/copy")
+  copyRecipe(@Param("id") id: string, @Body() copyRecipeDto: CopyRecipeDto) {
+    return this.productsService.copyRecipe(
+      id,
+      copyRecipeDto.sourceProductId,
+      copyRecipeDto.mode || "merge"
+    );
   }
 
   @Post(":id/recipe")

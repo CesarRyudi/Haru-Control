@@ -188,5 +188,171 @@ test.describe("Edição de Receitas e Peso/Rendimento Equivalente (Massa 1600g -
     await expect(stockCard).toContainText("1 un");
     await expect(stockCard).toContainText("(~1600 g)");
   });
+
+  test("BUG-012 & Ciclo Completo: produção com baixa real de insumos, CMV, cópia de receita, estorno e z-index de modais", async ({
+    orderBoard,
+    page,
+  }) => {
+    await orderBoard.goto();
+
+    const ts = Date.now();
+    const chocName = `Choc E2E ${ts}`;
+    const massaName = `Massa Ciclo E2E ${ts}`;
+    const cookieName = `Cookie Ciclo E2E ${ts}`;
+    const copyCookieName = `Cookie Copia E2E ${ts}`;
+
+    // Cria produtos via API autenticada para montar o cenário completo com precisão
+    const apiBase = process.env.VITE_API_URL || "http://localhost:3000";
+    const createProd = async (payload: Record<string, unknown>) => {
+      const resp = await page.request.post(`${apiBase}/products`, { data: payload });
+      expect(resp.ok()).toBeTruthy();
+      return resp.json();
+    };
+
+    const choc = await createProd({
+      name: chocName,
+      unit: "kg",
+      price: 80,
+      isPurchasable: true,
+    });
+    const massa = await createProd({
+      name: massaName,
+      unit: "un",
+      price: 0,
+      recipeYield: 1600,
+      recipeYieldUnit: "g",
+    });
+    const cookie = await createProd({
+      name: cookieName,
+      unit: "un",
+      price: 15,
+      isSellable: true,
+    });
+    const copyCookie = await createProd({
+      name: copyCookieName,
+      unit: "un",
+      price: 15,
+      isSellable: true,
+    });
+
+    // Receita da Massa: 500g de Chocolate (custo da massa = R$ 40,00)
+    await page.request.post(`${apiBase}/products/${massa.id}/recipe`, {
+      data: { childId: choc.id, quantity: 500, unit: "g" },
+    });
+    // Receita do Cookie: 60g Massa (R$ 1,50) + 20g Chocolate (R$ 1,60) = CMV R$ 3,10
+    await page.request.post(`${apiBase}/products/${cookie.id}/recipe`, {
+      data: { childId: massa.id, quantity: 60, unit: "g" },
+    });
+    await page.request.post(`${apiBase}/products/${cookie.id}/recipe`, {
+      data: { childId: choc.id, quantity: 20, unit: "g" },
+    });
+
+    // 1. Verifica z-index no modal de Produtos (modal acima do FAB)
+    await page.locator("button.bottom-nav-item", { hasText: "Produtos" }).click();
+    await expect(page.locator(".products-page")).toBeVisible({ timeout: 10000 });
+    await page.locator("button.btn-header-new").click();
+    const newModalOverlay = page.locator(".products-page .modal-overlay");
+    await expect(newModalOverlay).toBeVisible();
+    const zComparison = await page.evaluate(() => {
+      const overlay = document.querySelector(".products-page .modal-overlay");
+      const fab = document.querySelector(".fab-container");
+      const nav = document.querySelector(".bottom-nav");
+      return {
+        overlayZ: Number(getComputedStyle(overlay!).zIndex || 0),
+        fabZ: Number(getComputedStyle(fab!).zIndex || 0),
+        navZ: Number(getComputedStyle(nav!).zIndex || 0),
+      };
+    });
+    expect(zComparison.overlayZ).toBeGreaterThan(zComparison.fabZ);
+    expect(zComparison.overlayZ).toBeGreaterThan(zComparison.navZ);
+    await newModalOverlay.locator("button.btn-secondary", { hasText: "Cancelar" }).click();
+
+    // 2. Usa busca em Produtos e botão direto "Receita (2)" no card do Cookie
+    await page.locator(".products-search-input").fill(cookieName);
+    const cookieCard = page.locator(".product-card", { hasText: cookieName });
+    await expect(cookieCard).toBeVisible();
+    await cookieCard.locator("button.btn-card-recipe", { hasText: "Receita (2)" }).click();
+
+    // Valida CMV recursivo (R$ 3,10 = 1,50 da Massa sem preço + 1,60 do Chocolate)
+    await expect(page.locator(".recipe-summary-grid")).toBeVisible();
+    await expect(page.locator(".recipe-summary-grid")).toContainText("3,10");
+
+    // 3. Verifica "Usado como ingrediente em" na tela de receita da Massa
+    await page.goto(`/products/${massa.id}/recipe`);
+    await expect(page.locator(".recipe-used-in-card")).toBeVisible();
+    await expect(page.locator(".recipe-used-in-card")).toContainText(cookieName);
+
+    // 4. Copia a receita do Cookie para Cookie Cópia pela UI
+    await page.goto(`/products/${copyCookie.id}/recipe`);
+    await page.locator(".recipe-action-btn", { hasText: "Copiar Receita" }).click();
+    const copyModal = page.locator(".modal", { hasText: "Copiar Receita" });
+    await expect(copyModal).toBeVisible();
+    await copyModal.locator("select.form-select").selectOption(cookie.id);
+    await copyModal.locator("button.btn-primary", { hasText: "Copiar Receita" }).click();
+    await expect(copyModal).not.toBeVisible({ timeout: 5000 });
+    await expect(page.locator(".products-grid")).toContainText(massaName);
+    await expect(page.locator(".products-grid")).toContainText(chocName);
+
+    // 5. Vai para Estoque, dá entrada de 2kg Chocolate, produz 1 Massa (1600g) e 10 Cookies (BUG-012)
+    await page.locator("button.bottom-nav-item", { hasText: "Estoque" }).click();
+    await expect(page.locator(".stock-page")).toBeVisible({ timeout: 10000 });
+
+    // Entrada de 2kg Chocolate
+    await page.request.post(`${apiBase}/stock/in`, {
+      data: { productId: choc.id, quantity: 2 },
+    });
+    await page.reload();
+    await expect(page.locator(".stock-page")).toBeVisible({ timeout: 10000 });
+
+    // Produz 1 Massa (1600g) pela UI e valida Preview BOM (-0.5 kg Chocolate)
+    await page.locator(".stock-search-input").fill(massaName);
+    await page.locator(".product-card", { hasText: massaName }).click();
+    const stockModal = page.locator(".modal", { hasText: "Entrada de Estoque" });
+    await expect(stockModal).toBeVisible();
+    await expect(stockModal.locator(".stock-bom-preview")).toBeVisible({ timeout: 5000 });
+    await expect(stockModal.locator(".stock-bom-preview")).toContainText(chocName);
+    await expect(stockModal.locator(".stock-bom-preview")).toContainText("-0.5 kg");
+    await stockModal.locator("button.btn-primary", { hasText: "Confirmar Entrada" }).click();
+    await expect(stockModal).not.toBeVisible({ timeout: 5000 });
+
+    // Produz 10 Cookies pela UI e valida Preview BOM (-0.375 un Massa, -0.2 kg Chocolate)
+    await page.locator(".stock-search-input").fill(cookieName);
+    await page.locator(".product-card", { hasText: cookieName }).click();
+    await expect(stockModal).toBeVisible();
+    await stockModal.locator(".number-input-container input").fill("10");
+    await expect(stockModal.locator(".stock-bom-preview")).toContainText("-0.375 un");
+    await expect(stockModal.locator(".stock-bom-preview")).toContainText("-0.2 kg");
+    await stockModal.locator("button.btn-primary", { hasText: "Confirmar Entrada" }).click();
+    await expect(stockModal).not.toBeVisible({ timeout: 5000 });
+
+    // Confirma saldos reais no snapshot da API após produção (BUG-012)
+    const snapAfterProdResp = await page.request.get(`${apiBase}/stock/snapshot`);
+    const snapAfterProd: { productId: string; currentStock: number }[] = await snapAfterProdResp.json();
+    const stockOf = (pid: string, list: { productId: string; currentStock: number }[]) =>
+      list.find((s) => s.productId === pid)?.currentStock;
+
+    expect(stockOf(cookie.id, snapAfterProd)).toBe(10);
+    expect(stockOf(massa.id, snapAfterProd)).toBe(0.625);
+    expect(stockOf(choc.id, snapAfterProd)).toBe(1.3);
+
+    // 6. Estorna a produção dos 10 Cookies pelo modal Histórico e confirma devolução dos insumos
+    await page.locator(".stock-quick-btn", { hasText: "Histórico" }).click();
+    const histModal = page.locator(".stock-history-modal");
+    await expect(histModal).toBeVisible();
+    const cookieProdRow = histModal
+      .locator(".stock-history-row", { hasText: cookieName })
+      .first();
+    await expect(cookieProdRow).toBeVisible();
+    page.once("dialog", (d) => d.accept());
+    await cookieProdRow.locator("button.btn-reverse-entry").click();
+    await expect(cookieProdRow).toContainText("Estornado", { timeout: 5000 });
+
+    // Valida que Cookie voltou para 0, Massa voltou para 1 e Chocolate voltou para 1.5
+    const snapAfterRevResp = await page.request.get(`${apiBase}/stock/snapshot`);
+    const snapAfterRev: { productId: string; currentStock: number }[] = await snapAfterRevResp.json();
+    expect(stockOf(cookie.id, snapAfterRev)).toBe(0);
+    expect(stockOf(massa.id, snapAfterRev)).toBe(1);
+    expect(stockOf(choc.id, snapAfterRev)).toBe(1.5);
+  });
 });
 

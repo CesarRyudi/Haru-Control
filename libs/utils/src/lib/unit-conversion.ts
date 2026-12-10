@@ -443,3 +443,152 @@ export function convertQuantityBetweenUnits(
   );
 }
 
+/**
+ * Formata o rótulo semântico do badge de rendimento de um produto.
+ * - Se a unidade de estoque e a unidade de rendimento são compatíveis (ex: g/kg com 1600g, ou un com 20un): "1 receita = 1600g" / "1 receita = 20un".
+ * - Se o produto está em contagem (ex: un) e o rendimento em peso/volume (ex: 1600g): "1 un = 1600g".
+ */
+export function formatProductYieldBadge(product?: UnitConvertibleProduct | null): string | null {
+  if (!product) return null;
+  const yieldVal = Number(product.recipeYield || 0);
+  if (yieldVal <= 0 || !product.recipeYieldUnit) return null;
+
+  const stockUnit = normalizeUnit(product.unit);
+  const yieldUnit = normalizeUnit(product.recipeYieldUnit);
+
+  if (areUnitsCompatible(stockUnit, yieldUnit)) {
+    return `1 receita = ${yieldVal}${yieldUnit}`;
+  }
+
+  return `1 ${stockUnit} = ${yieldVal}${yieldUnit}`;
+}
+
+/**
+ * Calcula e formata a equivalência do saldo em estoque com base no rendimento da receita.
+ * Corrige casos de unidades de mesma dimensão mas escala diferente (ex: estoque em kg, rendimento em g)
+ * e receitas cujo rendimento é em unidades (ex: 1 receita = 20 un).
+ */
+export function formatStockYieldEquivalence(
+  stockQty: number,
+  product?: UnitConvertibleProduct | null
+): string | null {
+  if (!product) return null;
+  const yieldVal = Number(product.recipeYield || 0);
+  if (yieldVal <= 0 || !product.recipeYieldUnit) return null;
+
+  const stockUnit = normalizeUnit(product.unit);
+  const yieldUnit = normalizeUnit(product.recipeYieldUnit);
+
+  if (areUnitsCompatible(stockUnit, yieldUnit)) {
+    const qtyInYieldUnit = convertQuantity(Number(stockQty || 0), stockUnit, yieldUnit);
+    const batches = Number((qtyInYieldUnit / yieldVal).toFixed(2));
+    return `~${batches} ${Math.abs(batches) === 1 ? 'receita' : 'receitas'}`;
+  }
+
+  const totalYield = Number((Number(stockQty || 0) * yieldVal).toFixed(1));
+  return `~${totalYield} ${yieldUnit}`;
+}
+
+export interface CostableRecipeItem {
+  childId?: string;
+  quantity: number | string | { toString(): string };
+  unit?: string | null;
+  child?: CostableProduct | null;
+}
+
+export interface CostableProduct extends UnitConvertibleProduct {
+  id: string;
+  price: number | string | { toString(): string };
+  recipeItems?: CostableRecipeItem[];
+}
+
+export interface BomCostResult {
+  unitCost: number;
+  batchCost: number;
+  batchFactor: number;
+  usedRecipe: boolean;
+  hasZeroPriceIngredients: boolean;
+}
+
+/**
+ * Calcula recursivamente o custo de produção (CMV) de um produto a partir da sua Ficha Técnica (BOM),
+ * descendo sub-receitas (ex: Cookie -> Massa -> Farinha/Manteiga) com proteção contra ciclos.
+ */
+export function calculateRecursiveBomCost(
+  product: CostableProduct,
+  productsMap?: Map<string, CostableProduct>,
+  visited: Set<string> = new Set()
+): BomCostResult {
+  const batchFactor = getParentRecipeBatchFactor(product);
+  const fallbackPrice = Number(product?.price || 0);
+
+  if (!product || visited.has(product.id)) {
+    return {
+      unitCost: fallbackPrice,
+      batchCost: Number((fallbackPrice * batchFactor).toFixed(4)),
+      batchFactor,
+      usedRecipe: false,
+      hasZeroPriceIngredients: fallbackPrice <= 0,
+    };
+  }
+
+  const resolvedProduct = productsMap?.get(product.id) || product;
+  const recipeItems = resolvedProduct.recipeItems || [];
+
+  if (recipeItems.length === 0) {
+    return {
+      unitCost: fallbackPrice,
+      batchCost: Number((fallbackPrice * batchFactor).toFixed(4)),
+      batchFactor,
+      usedRecipe: false,
+      hasZeroPriceIngredients: fallbackPrice <= 0,
+    };
+  }
+
+  const nextVisited = new Set(visited);
+  nextVisited.add(product.id);
+
+  let batchCost = 0;
+  let hasZeroPriceIngredients = false;
+
+  for (const item of recipeItems) {
+    const resolvedChildId = item.childId || item.child?.id;
+    const child = (resolvedChildId ? productsMap?.get(resolvedChildId) : undefined) || item.child;
+    if (!child) continue;
+
+    const childCostInfo = calculateRecursiveBomCost(child, productsMap, nextVisited);
+    if (childCostInfo.unitCost <= 0 || childCostInfo.hasZeroPriceIngredients) {
+      hasZeroPriceIngredients = true;
+    }
+
+    const rawQty = Number(item.quantity || 0);
+    let childQtyInStockUnit = rawQty;
+    try {
+      childQtyInStockUnit = convertProductQuantity(rawQty, item.unit || child.unit || 'un', child);
+    } catch {
+      childQtyInStockUnit = rawQty;
+    }
+
+    batchCost += childCostInfo.unitCost * childQtyInStockUnit;
+  }
+
+  if (batchCost > 0) {
+    const unitCost = batchCost / (batchFactor > 0 ? batchFactor : 1);
+    return {
+      unitCost: Number(unitCost.toFixed(6)),
+      batchCost: Number(batchCost.toFixed(4)),
+      batchFactor,
+      usedRecipe: true,
+      hasZeroPriceIngredients,
+    };
+  }
+
+  return {
+    unitCost: fallbackPrice,
+    batchCost: Number((fallbackPrice * batchFactor).toFixed(4)),
+    batchFactor,
+    usedRecipe: false,
+    hasZeroPriceIngredients: true,
+  };
+}
+

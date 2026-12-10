@@ -16,11 +16,11 @@
 | `BUG-005` | `[x]` Resolvido | `✅ Validado` | `🟢 Baixa` | Chips de seleção de motivo do descarte sem feedback visual | `apps/mobile/src/pages/OrderForm.tsx` | 2026-09-18 |
 | `BUG-006` | `[x]` Resolvido | `✅ Validado` | `🟢 Baixa` | Vazamento de scroll da página ao mover drawer do carrinho, ausência de taxa de entrega e ícone incorreto | `apps/mobile/src/pages/OrderForm.tsx`, `apps/mobile/src/pages/OrderForm.css` | 2026-09-19 |
 | `BUG-007` | `[x]` Resolvido | `✅ Validado` | `🟢 Baixa` | Seleção de texto no long-press dos cards, overflow horizontal nas abas e altura excessiva do container no Kanban | `apps/mobile/src/pages/OrderBoard.tsx`, `apps/mobile/src/pages/OrderBoard.css` | 2026-09-19 |
-| `BUG-008` | `[x]` Implementado | `⏳ Pendente` | `🔴 Alta` | Chave Pix de telefone rejeitada por ausência do padrão internacional E.164 (+55) | `libs/utils/src/lib/pix.ts`, `apps/mobile/src/pages/OrderBoard.tsx` | 2026-09-25 |
+| `BUG-008` | `[x]` Resolvido | `✅ Validado` | `🔴 Alta` | Chave Pix de telefone rejeitada por ausência do padrão internacional E.164 (+55) | `libs/utils/src/lib/pix.ts`, `apps/mobile/src/pages/OrderBoard.tsx` | 2026-09-25 |
 | `BUG-009` | `[x]` Resolvido | `✅ Validado` | `🟡 Média` | Erro ao carregar previsão de fornada no modal por endpoint incorreto | `apps/mobile/src/components/BakingSuggestionModal.tsx` | 2026-09-25 |
 | `BUG-010` | `[x]` Resolvido | `✅ Validado` | `🟢 Baixa` | Vazamento de scroll da página ao mover modal de sugestão de fornada no mobile | `apps/mobile/src/components/BakingSuggestionModal.tsx`, `BakingSuggestionModal.css` | 2026-09-25 |
-| `BUG-011` | `[x]` Implementado | `⏳ Pendente` | `🔴 Alta` | Subestimação severa na sugestão de fornada e filtro incorreto por completedAt em vez de createdAt | `apps/api/src/modules/stock/baking-suggestion.service.ts` | 2026-09-28 |
-| `BUG-012` | `[x]` Implementado | `⏳ Pendente` | `🔴 Alta` | Falha no consumo de insumos/estoque (baixa de receitas) nas rotinas de entrada de estoque e produção | `apps/api/src/modules/stock/stock.service.ts`, `apps/mobile/src/pages/Stock.tsx` | 2026-10-27 |
+| `BUG-011` | `[x]` Resolvido | `✅ Validado` | `🔴 Alta` | Subestimação severa na sugestão de fornada e filtro incorreto por completedAt em vez de createdAt | `apps/api/src/modules/stock/baking-suggestion.service.ts` | 2026-09-28 |
+| `BUG-012` | `[x]` Resolvido | `✅ Validado` | `🔴 Alta` | Falha no consumo de insumos/estoque (baixa de receitas) nas rotinas de entrada de estoque e produção | `apps/api/src/modules/stock/stock.service.ts`, `apps/mobile/src/pages/Stock.tsx` | 2026-10-27 |
 
 ---
 
@@ -438,12 +438,12 @@
 ---
 
 ### [BUG-011] Subestimação severa na sugestão de fornada e filtro incorreto por completedAt em vez de createdAt
-- **Status:** `[x]` Implementado
-- **Validação Prática:** `⏳ Pendente`
+- **Status:** `[x]` Resolvido
+- **Validação Prática:** `✅ Validado`
 - **Severidade:** `🔴 Alta`
 - **Data de Registro:** 2026-09-28
 - **Data de Implementação:** 2026-09-28
-- **Data de Validação:** N/A
+- **Data de Validação:** 2026-12-10
 - **Componentes / Arquivos Afetados:** `apps/api/src/modules/stock/baking-suggestion.service.ts`, `apps/api/src/modules/stock/baking-suggestion.service.spec.ts`
 
 #### 1. O que acontece (Sintomas & Comportamento Observado)
@@ -494,12 +494,12 @@
 - Nunca usar denominador fixo em médias ponderadas de séries temporais sem validar a existência de amostragem no período analisado.
 
 ### [BUG-012] Falha no consumo de insumos/estoque (baixa de receitas) nas rotinas de entrada de estoque e produção
-- **Status:** `[x]` Implementado
-- **Validação Prática:** `[ ]` Pendente de Validação
+- **Status:** `[x]` Resolvido
+- **Validação Prática:** `✅ Validado`
 - **Severidade:** `🔴 Alta`
 - **Data de Registro:** 2026-10-27
 - **Data de Implementação:** 2026-10-27
-- **Data de Validação:** N/A
+- **Data de Validação:** 2026-12-10
 - **Componentes / Arquivos Afetados:** `apps/api/src/modules/stock/stock.service.ts`, `apps/api/src/modules/manufacturing/manufacturing.service.ts`, `apps/api/src/modules/orders/orders.service.ts`, `apps/mobile/src/pages/Stock.tsx`, `apps/mobile/src/components/BakingSuggestionModal.tsx`
 
 #### 1. O que acontece (Sintomas & Comportamento Observado)

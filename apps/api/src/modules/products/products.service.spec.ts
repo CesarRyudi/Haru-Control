@@ -24,10 +24,15 @@ describe("ProductsService, StockService & ManufacturingService — Receitas e Pe
         create: jest.fn(),
         update: jest.fn(),
         delete: jest.fn(),
+        deleteMany: jest.fn(),
       },
       ledgerEntry: {
         create: jest.fn(),
         aggregate: jest.fn(),
+        findUnique: jest.fn(),
+        findFirst: jest.fn(),
+        findMany: jest.fn(),
+        groupBy: jest.fn(),
       },
       $transaction: jest.fn(async (cb) => cb(mockPrisma)),
     };
@@ -380,6 +385,141 @@ describe("ProductsService, StockService & ManufacturingService — Receitas e Pe
       productId: "refri-1",
       quantity: 12,
       type: "STOCK_IN",
+    });
+  });
+
+  it("ProductsService: deve rejeitar auto-referência, ciclo indireto (A -> B -> A) e quantidade <= 0 na receita", async () => {
+    await expect(
+      productsService.addRecipeItem("prod-a", { childId: "prod-a", quantity: 1, unit: "un" })
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      productsService.addRecipeItem("prod-a", { childId: "prod-b", quantity: 0, unit: "g" })
+    ).rejects.toThrow(BadRequestException);
+
+    mockPrisma.product.findUnique.mockResolvedValue({
+      id: "prod-b",
+      name: "Massa B",
+      unit: "g",
+    });
+    // Já existe B -> A; tentar adicionar A -> B deve falhar por ciclo!
+    mockPrisma.recipeItem.findMany.mockResolvedValue([
+      { parentId: "prod-b", childId: "prod-a" },
+    ]);
+
+    await expect(
+      productsService.addRecipeItem("prod-a", { childId: "prod-b", quantity: 50, unit: "g" })
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it("ProductsService.update: deve bloquear remoção de recipeYield ou troca de unidade que quebre receitas dependentes", async () => {
+    mockPrisma.product.findUnique.mockResolvedValue({
+      id: "massa-1",
+      name: "Massa Tradicional",
+      unit: "un",
+      recipeYield: 1600,
+      recipeYieldUnit: "g",
+      usedIn: [
+        {
+          id: "ri-1",
+          unit: "g",
+          parent: { id: "cookie-1", name: "Cookie Clássico" },
+        },
+      ],
+    });
+
+    await expect(
+      productsService.update("massa-1", { recipeYield: null, recipeYieldUnit: null })
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it("ProductsService.remove: deve retornar BadRequestException explicativo se produto é usado em receitas", async () => {
+    mockPrisma.product.findUnique.mockResolvedValue({
+      id: "massa-1",
+      name: "Massa Tradicional",
+      usedIn: [{ parent: { name: "Cookie Clássico" } }],
+    });
+
+    await expect(productsService.remove("massa-1")).rejects.toThrow(BadRequestException);
+  });
+
+  it("ProductsService.copyRecipe: deve copiar ingredientes no modo merge pulando duplicados", async () => {
+    mockPrisma.product.findUnique.mockResolvedValue({ id: "cookie-2", name: "Cookie Novo" });
+    mockPrisma.recipeItem.findMany
+      .mockResolvedValueOnce([
+        { childId: "massa-1", quantity: 60, unit: "g", child: { name: "Massa" } },
+        { childId: "gotas-1", quantity: 20, unit: "g", child: { name: "Gotas" } },
+      ])
+      .mockResolvedValueOnce([]) // wouldCreateCycle(cookie-2, massa-1)
+      .mockResolvedValueOnce([]) // wouldCreateCycle(cookie-2, gotas-1)
+      .mockResolvedValueOnce([{ childId: "massa-1" }]); // existing in cookie-2
+
+    const created: any[] = [];
+    mockPrisma.recipeItem.create.mockImplementation(({ data }: any) => {
+      created.push(data);
+      return Promise.resolve(data);
+    });
+
+    const result = await productsService.copyRecipe("cookie-2", "cookie-1", "merge");
+    expect(result).toEqual({ copiedCount: 1, skippedCount: 1 });
+    expect(created).toHaveLength(1);
+    expect(created[0].childId).toBe("gotas-1");
+  });
+
+  it("StockService.reverseLedgerEntry: deve estornar atomicamente produção e devolver insumos consumidos via batchId", async () => {
+    mockPrisma.ledgerEntry.findUnique.mockResolvedValue({
+      id: "le-prod",
+      productId: "cookie-1",
+      quantity: 10,
+      type: "MANUFACTURING_PRODUCTION",
+      batchId: "batch-123",
+      orderId: null,
+      product: { name: "Cookie Clássico", unit: "un" },
+    });
+    mockPrisma.ledgerEntry.findFirst.mockResolvedValue(null); // ainda não estornado
+    mockPrisma.ledgerEntry.findMany.mockResolvedValue([
+      {
+        id: "le-cons-1",
+        productId: "massa-1",
+        quantity: -0.375,
+        type: "MANUFACTURING_CONSUMPTION",
+        batchId: "batch-123",
+        product: { name: "Massa Tradicional", unit: "un" },
+      },
+      {
+        id: "le-prod",
+        productId: "cookie-1",
+        quantity: 10,
+        type: "MANUFACTURING_PRODUCTION",
+        batchId: "batch-123",
+        product: { name: "Cookie Clássico", unit: "un" },
+      },
+    ]);
+
+    const createdCorrections: any[] = [];
+    mockPrisma.ledgerEntry.create.mockImplementation(({ data }: any) => {
+      createdCorrections.push(data);
+      return Promise.resolve(data);
+    });
+
+    const res = await stockService.reverseLedgerEntry("le-prod");
+    expect(res).toEqual({
+      success: true,
+      reversedCount: 2,
+      restoredIngredientsCount: 1,
+    });
+    expect(createdCorrections).toHaveLength(2);
+    // Devolve +0.375 un de Massa
+    expect(createdCorrections[0]).toMatchObject({
+      productId: "massa-1",
+      quantity: 0.375,
+      type: "CORRECTION",
+    });
+    // Estorna -10 un do Cookie
+    expect(createdCorrections[1]).toMatchObject({
+      productId: "cookie-1",
+      quantity: -10,
+      type: "CORRECTION",
     });
   });
 });

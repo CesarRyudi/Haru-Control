@@ -3,8 +3,8 @@
 ## 🐛 Bugs Prioritários (BUGS.md)
 > **NOTA DE PRIORIDADE MÁXIMA:** Bugs listados nesta seção têm **prioridade absoluta de trabalho** sobre qualquer nova feature, refatoração ou ajuste normal do projeto. Sempre que um bug for reportado, registre-o primeiro em `docs/BUGS.md` com ID único (ex: `BUG-001`) e adicione-o no topo desta lista via skill `report-bug`.
 
-- `[ ]` **[BUG-012]** Falha no consumo de insumos/estoque (baixa de receitas) nas rotinas de entrada de estoque e produção — *[🟡 Implementado: addStock e addStockBatch agora consultam a receita (BOM), deduzem insumos via MANUFACTURING_CONSUMPTION com conversão de unidades e geram MANUFACTURING_PRODUCTION — ⏳ Aguardando Validação Prática]*
-- `[ ]` **[BUG-011]** Subestimação severa na sugestão de fornada e filtro por completedAt em vez de createdAt — *[🟡 Implementado: filtro corrigido para createdAt no fuso BR e normalização dinâmica de pesos das semanas — ⏳ Aguardando Validação Prática]*
+- `[x]` **[BUG-012]** Falha no consumo de insumos/estoque (baixa de receitas) nas rotinas de entrada de estoque e produção — *[✅ Resolvido e validado na prática/E2E: baixa automática de insumos em 2 níveis (Massa -> Insumos e Cookie -> Massa + Insumos), preview ao vivo no Estoque e estorno atômico validados em Jest e Playwright contra PostgreSQL real]*
+- `[x]` **[BUG-011]** Subestimação severa na sugestão de fornada e filtro por completedAt em vez de createdAt — *[✅ Resolvido e validado em Jest (6 cenários incluindo consolidação de insumos compartilhados) e Playwright E2E (`08-baking-suggestion.spec.ts`)]*
 - `[x]` **[BUG-008]** Chave Pix de telefone rejeitada por ausência de prefixo internacional E.164 (+55) — *[✅ Resolvido e validado na prática pelo usuário no aplicativo bancário: código Pix Copia e Cola reconhecido com sucesso com chave internacional +55]*
 - `[x]` **[BUG-010]** Vazamento de scroll da página ao mover modal de sugestão de fornada no mobile — *[✅ Resolvido e validado na prática em Dev: flex min-height 0, remoção de overflow visible e liberação de gestos touch]*
 - `[x]` **[BUG-009]** Erro ao carregar previsão de fornada no modal por endpoint incorreto — *[✅ Resolvido e validado na prática em Dev: endpoint corrigido para /stock/baking-suggestion]*
@@ -225,6 +225,22 @@
   - Inclusão do ícone oficial da mascote (`/icon.png`) no `PinLogin`, `OrderBoard` e `Stock`.
   - Melhorias de usabilidade: faixa operacional e abas segmentadas no Kanban (sem *double-boxing* e sem truncamento de itens), hierarquia `2:1` nos botões de avanço/voltar, barra de ações rápidas + busca e filtro de negativos no Estoque, e paleta unificada em todas as telas (`OrderForm`, `Insights`, `Products`, `Customers`, `OrderHistory`, `Help` e modais).
   - Validação completa com `npm run build` (4/4), `npm test` (24/24) e suíte E2E Playwright (16/16 aprovados).
+- `[x]` **Hardening Pré-Produção, Z-Index Global e Fechamento Completo do Fluxo de Receitas (BOM):**
+  - **Bloqueador de Deploy (`Dockerfile.mobile`):** Declarados `ARG` e `ENV` para `VITE_PIX_KEY`, `VITE_PIX_NAME`, `VITE_PIX_CITY` e `VITE_CATALOG_URL` no build Docker do frontend.
+  - **Correção Global de `z-index`:** Modais (`.modal-overlay`, `.order-modal-overlay`, `.cart-drawer-overlay`) elevados para `z-index: 2000` (acima do FAB e `BottomNavigation` em `1000`) e `Toast` para `11000`.
+  - **Integridade & Estabilidade de Receitas (`ProductsService`, `ProductsController`, `@haru-control/utils`):**
+    - Bloqueio de auto-referência, ciclos indiretos (`A -> B -> A`) e quantidade `<= 0` na API.
+    - Bloqueio de troca de unidade ou remoção de `recipeYield` quando quebrar receitas dependentes (`usedIn`), e erro amigável (`400`) ao tentar excluir produto em uso (sem `500`).
+    - Correção da conversão de equivalência de estoque para `kg -> g` e rendimento em `un` (`formatProductYieldBadge`, `formatStockYieldEquivalence`, inclusão de `un` no select de `Products.tsx`).
+    - Novo cálculo recursivo de **CMV** (`calculateRecursiveBomCost`) descendo sub-receitas (Cookie ➔ Massa sem preço ➔ Insumos), usado no resumo da receita e no custo de descartes (`StockService`).
+    - Novos endpoints `GET /products/:id/recipe/details` (CMV, margem, peso e uso reverso `usedIn`) e `POST /products/:id/recipe/copy` (cópia de receita em modo `merge` ou `replace`).
+  - **Produção, Preview, Estorno & Performance no Estoque (`StockService`, `Stock.tsx`, `BakingSuggestionService`):**
+    - Migration aditiva `20261210221322_add_ledger_batch_id` adicionando `batch_id` em `ledger_entries` para vincular produção e consumos.
+    - Novos endpoints `GET /stock/history` e `POST /stock/ledger/:id/reverse` (estorno contábil imutável devolvendo insumos consumidos atomicamente).
+    - Otimização de `getStockSnapshot()` eliminando N+1 queries via `groupBy` único.
+    - Consolidação real de insumos/massas compartilhados em `BakingSuggestionService` (`consolidatedIngredients` + painel consolidado e WhatsApp unificado em `BakingSuggestionModal.tsx`).
+    - Melhorias de UX em `Products.tsx` (busca, filtros, botão direto `Receita (N)`, `Toast`), `ProductRecipe.tsx` (ações de 1 toque, busca + adição contínua, card de CMV/margem, uso reverso, cópia de receita, layout 1 coluna sem overflow) e `Stock.tsx` (abas `Entrada / Produção` vs `Ajuste de Saldo`, preview ao vivo de baixa de insumos e modal de Histórico/Estorno).
+  - **Validação:** `npm run lint` (0 erros), Jest (`32/32`), `npm run build` (`4/4`) e Playwright E2E (`17/17`, incluindo ciclo completo real de produção + baixa de insumos + estorno).
 - `[ ]` **Módulo Seguro de Sincronização e Importação de Dados (Produção ➔ Dev):**
   - **Exportação Segura em Produção (`apps/api`):**
     - Endpoint fechado `GET /admin/database/export` protegido por chave secreta dedicada no header (`X-Database-Sync-Key`) com comparação em tempo constante (`crypto.timingSafeEqual`).

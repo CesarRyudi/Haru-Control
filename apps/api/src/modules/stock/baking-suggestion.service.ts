@@ -1,11 +1,18 @@
 import { Injectable } from "@nestjs/common";
 import { OrderStatus } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
-import { convertProductQuantity, getParentRecipeBatchFactor } from "@haru-control/utils";
+import {
+  areUnitsCompatible,
+  convertProductQuantity,
+  convertQuantity,
+  getParentRecipeBatchFactor,
+  normalizeUnit,
+} from "@haru-control/utils";
 import {
   BakingSuggestionDayBreakdown,
   BakingSuggestionItem,
   BakingSuggestionResponse,
+  ConsolidatedIngredient,
   MissingIngredient,
 } from "@haru-control/types";
 
@@ -170,6 +177,18 @@ export class BakingSuggestionService {
 
     // 6. Para cada produto, calcular a previsão ponderada, equação e checagem BOM
     const items: BakingSuggestionItem[] = [];
+    const consolidatedMap = new Map<
+      string,
+      {
+        productId: string;
+        productName: string;
+        unit: string;
+        recipeYield: number | null;
+        recipeYieldUnit: string | null;
+        totalRequired: number;
+        usedByProducts: { productName: string; quantity: number }[];
+      }
+    >();
 
     for (const product of products) {
       const currentStock = stockMap.get(product.id) || 0;
@@ -273,6 +292,26 @@ export class BakingSuggestionService {
 
           const availableStock = stockMap.get(childProduct.id) || 0;
 
+          // Acumula demanda consolidada deste insumo em toda a fornada
+          const existingConsolidated = consolidatedMap.get(childProduct.id) || {
+            productId: childProduct.id,
+            productName: childProduct.name,
+            unit: childProduct.unit,
+            recipeYield:
+              childProduct.recipeYield != null ? Number(childProduct.recipeYield) : null,
+            recipeYieldUnit: childProduct.recipeYieldUnit || null,
+            totalRequired: 0,
+            usedByProducts: [],
+          };
+          existingConsolidated.totalRequired = Number(
+            (existingConsolidated.totalRequired + requiredInStockUnit).toFixed(4)
+          );
+          existingConsolidated.usedByProducts.push({
+            productName: product.name,
+            quantity: requiredInStockUnit,
+          });
+          consolidatedMap.set(childProduct.id, existingConsolidated);
+
           if (availableStock < requiredInStockUnit) {
             missingIngredients.push({
               productId: childProduct.id,
@@ -303,12 +342,61 @@ export class BakingSuggestionService {
       });
     }
 
+    // 7. Consolida demanda total de insumos/massas entre TODOS os cookies da fornada
+    const consolidatedIngredients: ConsolidatedIngredient[] = Array.from(
+      consolidatedMap.values()
+    )
+      .map((entry) => {
+        const available = Number((stockMap.get(entry.productId) || 0).toFixed(4));
+        const required = Number(entry.totalRequired.toFixed(4));
+        const missing = Math.max(0, Number((required - available).toFixed(4)));
+
+        let batchesNeeded: number | null = null;
+        let batchesMissing: number | null = null;
+
+        if (entry.recipeYield && entry.recipeYield > 0 && entry.recipeYieldUnit) {
+          const stockUnit = normalizeUnit(entry.unit);
+          const yieldUnit = normalizeUnit(entry.recipeYieldUnit);
+          if (areUnitsCompatible(stockUnit, yieldUnit)) {
+            const reqInYield = convertQuantity(required, stockUnit, yieldUnit);
+            const missInYield = convertQuantity(missing, stockUnit, yieldUnit);
+            batchesNeeded = Number((reqInYield / entry.recipeYield).toFixed(2));
+            batchesMissing = Number((missInYield / entry.recipeYield).toFixed(2));
+          } else {
+            // Ex: Massa em 'un' com rendimento 1600g -> required já está em unidades/receitas
+            batchesNeeded = Number(required.toFixed(2));
+            batchesMissing = Number(missing.toFixed(2));
+          }
+        }
+
+        return {
+          productId: entry.productId,
+          productName: entry.productName,
+          unit: entry.unit,
+          required,
+          available,
+          missing,
+          batchesNeeded,
+          batchesMissing,
+          recipeYield: entry.recipeYield,
+          recipeYieldUnit: entry.recipeYieldUnit,
+          usedByProducts: entry.usedByProducts,
+        };
+      })
+      .sort((a, b) => {
+        if ((b.missing > 0 ? 1 : 0) !== (a.missing > 0 ? 1 : 0)) {
+          return (b.missing > 0 ? 1 : 0) - (a.missing > 0 ? 1 : 0);
+        }
+        return a.productName.localeCompare(b.productName);
+      });
+
     return {
       startDate: this.formatDateToString(startDate),
       targetDate: this.formatDateToString(targetDate),
       daysCount: calendarDays.length,
       safetyMargin,
       items,
+      consolidatedIngredients,
     };
   }
 }

@@ -135,11 +135,13 @@ model LedgerEntry {
     wasteReason WasteReason?        @map("waste_reason")
     notes       String?             @map("notes")
     orderId     String?             @map("order_id")
+    batchId     String?             @map("batch_id")
     createdAt   DateTime            @default(now()) @map("created_at")
 
     product Product @relation(fields: [productId], references: [id])
     order   Order?  @relation(fields: [orderId], references: [id])
 
+    @@index([batchId])
     @@map("ledger_entries")
 }
 

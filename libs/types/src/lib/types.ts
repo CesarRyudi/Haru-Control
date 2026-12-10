@@ -42,6 +42,10 @@ export interface Product {
   recipeYieldUnit?: string | null;
   category?: Category | null;
   subcategory?: Subcategory | null;
+  _count?: {
+    recipeItems?: number;
+    usedIn?: number;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -115,9 +119,10 @@ export interface LedgerEntry {
   id: string;
   productId: string;
   orderId: string | null;
+  batchId?: string | null;
   quantity: number;
   type: string;
-  wasteReason?: WasteReason | null;
+  wasteReason?: WasteReason | string | null;
   notes?: string | null;
   createdAt: Date;
 }
@@ -388,12 +393,74 @@ export interface BakingSuggestionItem {
   missingIngredients: MissingIngredient[];
 }
 
+export interface ConsolidatedIngredient {
+  productId: string;
+  productName: string;
+  unit: string;
+  required: number;
+  available: number;
+  missing: number;
+  batchesNeeded?: number | null;
+  batchesMissing?: number | null;
+  recipeYield?: number | null;
+  recipeYieldUnit?: string | null;
+  usedByProducts: { productName: string; quantity: number }[];
+}
+
 export interface BakingSuggestionResponse {
   startDate: string;
   targetDate: string;
   daysCount: number;
   safetyMargin: number;
   items: BakingSuggestionItem[];
+  consolidatedIngredients?: ConsolidatedIngredient[];
+}
+
+export interface RecipeUsedInItem {
+  id: string;
+  parentId: string;
+  parentName: string;
+  parentUnit: string;
+  quantity: number;
+  unit: string;
+}
+
+export interface RecipeDetailsResponse {
+  items: {
+    id: string;
+    childId: string;
+    quantity: number;
+    unit: string;
+    child: Product;
+    estimatedCost: number;
+  }[];
+  usedIn: RecipeUsedInItem[];
+  batchFactor: number;
+  totalWeightGrams: number;
+  costSummary: {
+    batchCost: number;
+    unitCost: number;
+    sellingPrice: number;
+    marginAmount: number;
+    marginPercent: number | null;
+    hasZeroPriceIngredients: boolean;
+  };
+}
+
+export interface StockLedgerHistoryItem {
+  id: string;
+  productId: string;
+  productName: string;
+  productUnit: string;
+  quantity: number;
+  type: string;
+  wasteReason?: WasteReason | string | null;
+  notes?: string | null;
+  orderId?: string | null;
+  batchId?: string | null;
+  isReversed?: boolean;
+  canReverse?: boolean;
+  createdAt: string;
 }
 
 export interface StockInBatchItemDto {
