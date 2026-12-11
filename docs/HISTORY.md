@@ -949,3 +949,22 @@
   - `npm run build`: 4/4 targets compilados com sucesso.
   - `npx playwright test`: **17/17 testes E2E** aprovados em emulação mobile (`Pixel 7`), validando `z-index`, CMV recursivo, cópia de receita, uso reverso, baixa real de insumos no PostgreSQL (`BUG-012`) e estorno atômico.
 - **Documentação Atualizada:** [docs/BUGS.md](docs/BUGS.md), [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).
+
+---
+
+### [2026-12-11] Preparação para Antigravity Cloud (Remote Agents) & Integração `agent-toolkit` / `agent-context`
+
+- **Contexto:** Preparação do repositório e do contexto cross-agent para execução no modo cloud do Antigravity (Remote Agents), alinhando a documentação canônica ao estado atual da Fase 2 e integrando o projeto à esteira `agent-toolkit` / `agent-context`.
+- **Implementações Realizadas:**
+  - **1. Regras & Bootstrap Cloud (`AGENTS.md`, `.agents/environment.json`, `.gitignore`):**
+    - Criado `AGENTS.md` na raiz consolidando as regras de documentação, prioridade de bugs, autorização de commits/deploys, política de ambientes e comandos rápidos (removido `.agents/AGENTS.md` para evitar duplicação).
+    - Criado `.agents/environment.json` com `install: "npm ci --legacy-peer-deps && npm run prisma:generate"` para inicialização automática em sandboxes remotos sem segredos.
+    - Atualizado `.gitignore` para versionar `.agents/` (`environment.json` e `skills/`) e `HARU_CONTROL_INDEX.md`, mantendo `.gemini/` ignorado.
+  - **2. Atualização de Contexto & Skills (`HARU_CONTROL_INDEX.md`, `docs/PROJECT_CONTEXT.md`, `.agents/skills/*`):**
+    - Sincronizados o resumo da Fase 2, mapa de arquitetura (`OrderHistory`, `BakingSuggestionModal`, `BroadcastMenuModal`, Design System "Haru Original", remoção de `Manufacturing.tsx`) e variáveis `VITE_*`.
+    - Ajustadas as skills `haru-control-init` e `report-bug` para instruções agnósticas de ferramenta e leitura de `.tk/` quando conectado.
+  - **3. Integração `agent-toolkit` / `agent-context` (`tk-link`):**
+    - Vinculado o repositório via `tk-link` (`.tk/` ➔ `agent-context/Haru-Control/` e ponte `CLAUDE.md` ➔ `AGENTS.md` em `.git/info/exclude`).
+    - Preenchidos `agent-context/Haru-Control/repo-profile.md` e `agent-context/Haru-Control/REPO_MEMORY.md` seguindo o Token Diet (`<= 100` linhas).
+- **Validação:** `npm run lint` (0 erros), `npm test` (32/32) e `npm run build` (4/4).
+- **Documentação Atualizada:** [AGENTS.md](AGENTS.md), [HARU_CONTROL_INDEX.md](HARU_CONTROL_INDEX.md), [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md), [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).

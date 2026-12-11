@@ -241,6 +241,12 @@
     - Consolidação real de insumos/massas compartilhados em `BakingSuggestionService` (`consolidatedIngredients` + painel consolidado e WhatsApp unificado em `BakingSuggestionModal.tsx`).
     - Melhorias de UX em `Products.tsx` (busca, filtros, botão direto `Receita (N)`, `Toast`), `ProductRecipe.tsx` (ações de 1 toque, busca + adição contínua, card de CMV/margem, uso reverso, cópia de receita, layout 1 coluna sem overflow) e `Stock.tsx` (abas `Entrada / Produção` vs `Ajuste de Saldo`, preview ao vivo de baixa de insumos e modal de Histórico/Estorno).
   - **Validação:** `npm run lint` (0 erros), Jest (`32/32`), `npm run build` (`4/4`) e Playwright E2E (`17/17`, incluindo ciclo completo real de produção + baixa de insumos + estorno).
+- `[x]` **Preparação para Antigravity Cloud (Remote Agents) & Integração `agent-toolkit` / `agent-context`:**
+  - Consolidação das regras do workspace em `AGENTS.md` na raiz (carregamento automático no Antigravity Cloud e ponte `CLAUDE.md` via `tk-link`).
+  - Criação de `.agents/environment.json` para bootstrap automático em sandboxes remotos (`npm ci --legacy-peer-deps && npm run prisma:generate`).
+  - Ajuste do `.gitignore` para versionar `.agents/` (`environment.json` e `skills/`) e `HARU_CONTROL_INDEX.md` (mantendo `.gemini/` ignorado).
+  - Atualização de `HARU_CONTROL_INDEX.md`, `docs/PROJECT_CONTEXT.md` e skills (`.agents/skills/haru-control-init`, `.agents/skills/report-bug`) para refletir o estado real da Fase 2 e compatibilidade cloud/cross-agent.
+  - Vinculação via `tk-link` ao `agent-context/Haru-Control/` com `repo-profile.md` e `REPO_MEMORY.md` populados.
 - `[ ]` **Módulo Seguro de Sincronização e Importação de Dados (Produção ➔ Dev):**
   - **Exportação Segura em Produção (`apps/api`):**
     - Endpoint fechado `GET /admin/database/export` protegido por chave secreta dedicada no header (`X-Database-Sync-Key`) com comparação em tempo constante (`crypto.timingSafeEqual`).

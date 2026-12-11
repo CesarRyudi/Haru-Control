@@ -52,8 +52,6 @@ blob-report/
 playwright/.cache/
 e2e/.auth/
 
-# AI Agent Workflows & Prompt Context
-.agents/
+# AI Agent Local Runtime
 .gemini/
-HARU_CONTROL_INDEX.md
 

@@ -18,7 +18,7 @@ O **Haru Control** é o sistema centralizado de gestão operacional, controle de
   - `libs/types`: Tipos, interfaces e DTOs compartilhados
   - `libs/ui`: Componentes visuais reutilizáveis
   - `libs/utils`: Formatadores monetários, datas e cálculo de unidades
-- **Frontend:** React 18, Vite 5, Zustand (gerenciamento de rascunhos de pedidos e estado de autenticação), @dnd-kit (drag-and-drop no Kanban), Recharts (gráficos analíticos na tela de Insights), Lucide React / Ícones customizados, CSS Modules e estilos globais mobile-first.
+- **Frontend:** React 18, Vite 5, Zustand (gerenciamento de rascunhos de pedidos e estado de autenticação), `@dnd-kit` (drag-and-drop no Kanban), Recharts (gráficos analíticos na tela de Insights), `qrcode.react` (QR Code Pix 100% local), `lucide-react` (ícones vetoriais), Design System "Haru Original" (`apps/mobile/src/styles.css`, fonte `Plus Jakarta Sans`) e CSS mobile-first.
 - **Backend:** NestJS 10, TypeScript, RxJS, Class-Validator, Class-Transformer.
 - **Banco de Dados & ORM:** PostgreSQL 15, gerenciado via Prisma ORM 5.22.
 - **Comunicação & Protocolos:** REST APIs JSON com cliente HTTP Axios.
@@ -76,17 +76,22 @@ haru-control/
 │   └── mobile/
 │       └── src/
 │           ├── main.tsx                      # Bootstrap React SPA
+│           ├── styles.css                    # Design System "Haru Original" (tokens globais)
 │           ├── app/App.tsx                   # Roteador principal da aplicação
+│           ├── components/
+│           │   ├── BottomNavigation.tsx      # Navegação inferior mobile
+│           │   ├── BakingSuggestionModal.tsx # Modal de sugestão de fornada + consolidação BOM
+│           │   └── BroadcastMenuModal.tsx    # Gerador de cardápio para WhatsApp
 │           ├── pages/
 │           │   ├── PinLogin.tsx              # Tela de Login com PIN e WebAuthn
-│           │   ├── OrderBoard.tsx            # Board Kanban de Pedidos
-│           │   ├── OrderForm.tsx             # Criação/Edição de Pedidos
-│           │   ├── Products.tsx              # Gestão de Produtos e Categorias
-│           │   ├── ProductRecipe.tsx         # Ficha Técnica / Receitas (BOM)
-│           │   ├── Stock.tsx                 # Gestão e Ajustes de Estoque
-│           │   ├── Manufacturing.tsx         # Registro de Fornadas/Produção
+│           │   ├── OrderBoard.tsx            # Board Kanban de Pedidos (swipe, lote, Pix QR local)
+│           │   ├── OrderForm.tsx             # Pedidos normais, históricos (?mode=historical) e descarte (?mode=waste)
+│           │   ├── OrderHistory.tsx          # Histórico de pedidos com filtros rápidos
+│           │   ├── Products.tsx              # Gestão de Produtos, Categorias e Subcategorias
+│           │   ├── ProductRecipe.tsx         # Ficha Técnica / Receitas (BOM), CMV e cópia
+│           │   ├── Stock.tsx                 # Gestão de Estoque, produção/preview BOM e histórico/estorno
 │           │   ├── Customers.tsx             # Cadastro e consulta de Clientes
-│           │   ├── Insights.tsx              # Dashboard analítico de vendas
+│           │   ├── Insights.tsx              # Dashboard analítico de vendas, projeção e descartes
 │           │   └── Help.tsx                  # Manual interno de uso do sistema
 │           ├── store/
 │           │   └── useOrderDraft.ts          # Gerenciamento de rascunho de pedidos (Zustand)
@@ -132,17 +137,22 @@ _Objetivo: Estabilizar o MVP completo que já opera na prática e segregar forma
 ### 📍 FASE 2: Expansão Operacional, Automações & Relatórios ⏳ (Fase Atual)
 _Objetivo: Aprimorar a experiência de atendimento, agilidade mobile, automações financeiras e enriquecer a inteligência de negócios._
 
-- **2.1 Usabilidade Mobile & Eficiência de Pedidos (Concluído):**
-  - Navegação por gestos de deslizar (swipe) entre abas do Kanban.
-  - Comanda copiada para WhatsApp enxuta e direta.
+- **2.1 Usabilidade Mobile, Automações & BOM Completo (Concluído):**
+  - Navegação por gestos de deslizar (swipe) entre abas do Kanban, seleção múltipla e transição em lote.
+  - Comanda copiada para WhatsApp enxuta e direta + gerador de cardápio de divulgação (`BroadcastMenuModal`).
   - Confirmação direta no App (ACK) e controle opcional de alerta sonoro Pushover.
-  - Módulo completo de Pedidos Retroativos, tela de Histórico com atalhos de data e promoção para a barra inferior (`BottomNavigation`).
-  - Infraestrutura completa de testes E2E com Playwright e Page Objects.
+  - Módulo completo de Pedidos Retroativos, tela de Histórico com atalhos de data e barra inferior (`BottomNavigation`).
+  - Pix Copia e Cola local (EMVCo BR Code estático com `+55` E.164) e QR Code vetorial offline via `qrcode.react`.
+  - Projeção de faturamento mensal linear (*run-rate*) e métricas de perdas na tela de Insights.
+  - Previsão estatística de demanda e sugestão de fornada multi-dias com consolidação de insumos compartilhados (`BakingSuggestionModal`).
+  - Módulo contábil de descarte (`WASTE`) unificado no `OrderForm` (`?mode=waste`), com desativação da rota `/manufacturing`.
+  - Hierarquia Categoria ➔ Subcategoria ➔ Produto, BOM em 2 níveis com rendimento (`recipeYield`/`recipeYieldUnit`), CMV recursivo, cópia de receitas, preview ao vivo de baixa e estorno atômico (`batchId`).
+  - Design System "Haru Original", sanitização de PII/segurança, ESLint e suíte E2E Playwright (17/17 testes em `Pixel 7`).
+  - Preparação para Antigravity Cloud (`AGENTS.md`, `.agents/environment.json`, `.agents/skills/`) e integração com `agent-toolkit` / `agent-context`.
 - **2.2 Próximas Funcionalidades (Em Foco):**
-  - Integração de Pix Copia e Cola dinâmico no pedido com gestão de status (`PENDING`, `PAID`, `EXPIRED`).
-  - Projeção de faturamento mensal linear (*run-rate*) na tela de Insights.
-  - Previsão estatística de demanda e planejamento de fornada diária (`/manufacturing`).
-  - Módulo contábil de descarte de produtos e perdas de insumos (`WASTE`) no Ledger.
+  - Módulo seguro de sincronização de banco Produção ➔ Dev (`GET /admin/database/export`, `POST /admin/database/import`, `db:pull-prod`).
+  - Unificação da seleção de ingredientes de receitas com a interface de catálogo + carrinho (`OrderForm`).
+  - Campo de busca textual client-side na grade de catálogo do `OrderForm`.
 - **2.3 Relatórios Avançados & Impressão (Backlog):**
   - Exportação de relatórios de margem e DRE simplificado.
   - Histórico detalhado de compras e custo médio ponderado.
@@ -187,5 +197,9 @@ _Objetivo: Aprimorar a experiência de atendimento, agilidade mobile, automaçõ
 - `PUSHOVER_USER_KEY` — Chave de usuário do Pushover para recebimento de alertas
 - `PUSHOVER_API_TOKEN` — Token da aplicação criada no Pushover
 
-#### Frontend (`apps/mobile/.env`):
+#### Frontend (`apps/mobile/.env` e `ARG`/`ENV` no `Dockerfile.mobile`):
 - `VITE_API_URL` — URL base para comunicação com a API NestJS (ex: `http://localhost:3000` em dev ou URL pública de prod)
+- `VITE_PIX_KEY` — Chave Pix em formato E.164 (ex: `+5511999999999`)
+- `VITE_PIX_NAME` — Nome fantasia exibido no BR Code Pix
+- `VITE_PIX_CITY` — Cidade exibida no BR Code Pix
+- `VITE_CATALOG_URL` — Link do catálogo WhatsApp usado na mensagem de divulgação
