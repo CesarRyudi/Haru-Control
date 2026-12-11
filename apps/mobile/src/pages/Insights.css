@@ -1,11 +1,10 @@
 .insights-page {
   padding: 16px;
-  max-width: 900px;
+  max-width: 920px;
   margin: 0 auto;
   min-height: 100vh;
-  background-color: #f8fafc;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: #1e293b;
+  background-color: var(--haru-bg, #F3FAFA);
+  color: var(--haru-text, #2A170E);
 }
 
 /* Header */
@@ -21,67 +20,68 @@
 }
 
 .insights-back-btn {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  background: var(--haru-surface, #FFFFFF);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: var(--haru-radius-btn, 10px);
   padding: 8px 12px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: #475569;
+  color: var(--haru-text-2, #5D4A40);
   display: inline-flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  transition: all 0.2s;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: all 0.16s ease;
+  box-shadow: var(--haru-shadow-sm);
 }
 
 .insights-back-btn:hover {
-  background: #f1f5f9;
-  color: #1e293b;
+  background: var(--haru-accent-soft, #DCF5F5);
+  color: var(--haru-text, #2A170E);
 }
 
 .insights-refresh-btn {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  background: var(--haru-surface, #FFFFFF);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: var(--haru-radius-btn, 10px);
   padding: 8px 12px;
   font-size: 13px;
-  font-weight: 600;
-  color: #4f46e5;
+  font-weight: 700;
+  color: var(--haru-primary, #3469A6);
   display: inline-flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  transition: all 0.2s;
+  box-shadow: var(--haru-shadow-sm);
+  transition: all 0.16s ease;
 }
 
 .insights-refresh-btn:hover {
-  background: #eef2ff;
+  background: var(--haru-primary-soft, #E5F1FC);
 }
 
 .insights-title {
-  font-size: 24px;
-  font-weight: 700;
-  color: #0f172a;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--haru-text, #2A170E);
   margin: 0 0 4px 0;
+  letter-spacing: -0.02em;
 }
 
 .insights-subtitle {
   font-size: 13px;
-  color: #64748b;
+  color: var(--haru-text-muted, #84746B);
   margin: 0;
 }
 
 /* Date Filters */
 .insights-filters-container {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  background: var(--haru-surface, #FFFFFF);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: var(--haru-radius-card, 14px);
   padding: 14px 16px;
-  margin-bottom: 20px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  margin-bottom: 18px;
+  box-shadow: var(--haru-shadow-sm);
 }
 
 .insights-period-select-wrapper {
@@ -162,13 +162,13 @@
 }
 
 .insights-apply-btn {
-  background: #4f46e5;
+  background: var(--haru-primary, #3469A6);
   color: #ffffff;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--haru-radius-btn, 10px);
   padding: 9px 16px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   align-self: flex-end;
   height: 38px;
@@ -179,7 +179,7 @@
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 @media (min-width: 640px) {
@@ -189,11 +189,11 @@
 }
 
 .kpi-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  background: var(--haru-surface, #FFFFFF);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: var(--haru-radius-card, 14px);
   padding: 14px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--haru-shadow-sm);
   display: flex;
   flex-direction: column;
   position: relative;
@@ -201,28 +201,7 @@
 }
 
 .kpi-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-}
-
-.kpi-card.revenue::before {
-  background: #10b981;
-}
-
-.kpi-card.orders::before {
-  background: #3b82f6;
-}
-
-.kpi-card.ticket::before {
-  background: #8b5cf6;
-}
-
-.kpi-card.cookies::before {
-  background: #f59e0b;
+  display: none;
 }
 
 .kpi-header {
@@ -305,14 +284,14 @@
 }
 
 .toggle-btn.active {
-  background: #ffffff;
-  color: #4f46e5;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  background: var(--haru-surface, #FFFFFF);
+  color: var(--haru-primary, #3469A6);
+  box-shadow: var(--haru-shadow-sm);
 }
 
 /* Revenue Breakdown Bar */
 .revenue-breakdown-box {
-  background: #f8fafc;
+  background: var(--haru-bg, #F3FAFA);
   border-radius: 10px;
   padding: 12px;
   margin-top: 14px;
@@ -320,7 +299,7 @@
 
 .revenue-progress-bar {
   height: 12px;
-  background: #e2e8f0;
+  background: var(--haru-surface-2, #E6F5F5);
   border-radius: 6px;
   overflow: hidden;
   display: flex;
@@ -328,12 +307,12 @@
 }
 
 .progress-segment-products {
-  background: #4f46e5;
+  background: var(--haru-primary, #3469A6);
   height: 100%;
 }
 
 .progress-segment-delivery {
-  background: #10b981;
+  background: var(--haru-accent, #16838D);
   height: 100%;
 }
 
@@ -356,11 +335,11 @@
 }
 
 .legend-dot.products {
-  background: #4f46e5;
+  background: var(--haru-primary, #3469A6);
 }
 
 .legend-dot.delivery {
-  background: #10b981;
+  background: var(--haru-accent, #16838D);
 }
 
 /* Ranking Items List */
@@ -442,7 +421,7 @@
 
 .ranking-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #6366f1, #a855f7);
+  background: linear-gradient(90deg, var(--haru-primary, #3469A6), var(--haru-accent-bright, #78D8D8));
   border-radius: 3px;
 }
 
@@ -570,14 +549,15 @@
   margin-bottom: 8px;
 }
 
-/* Monthly Revenue Projection Card */
+/* Monthly Revenue Projection Card — Haru Original */
 .insights-projection-card {
-  background: linear-gradient(135deg, #4338ca 0%, #6366f1 100%);
+  background: linear-gradient(135deg, #274F80 0%, #3C6CA8 60%, #247F8E 100%);
   color: #ffffff;
-  border-radius: 14px;
+  border: 1px solid rgba(120, 216, 216, 0.45);
+  border-radius: var(--haru-radius-card, 14px);
   padding: 20px;
-  margin-bottom: 20px;
-  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.25);
+  margin-bottom: 18px;
+  box-shadow: 0 6px 20px rgba(39, 79, 128, 0.24);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -668,7 +648,7 @@
 
 .projection-progress-fill {
   height: 100%;
-  background: #34d399;
+  background: var(--haru-cookie-bright, #FCC06C);
   border-radius: 4px;
   transition: width 0.5s ease-in-out;
 }

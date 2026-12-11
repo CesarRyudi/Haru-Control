@@ -2,8 +2,9 @@
   padding: 16px;
   max-width: 1100px;
   margin: 0 auto;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: #1e293b;
+  min-height: 100vh;
+  background: var(--haru-bg, #F3FAFA);
+  color: var(--haru-text, #2A170E);
 }
 
 .history-header {
@@ -24,44 +25,45 @@
 .history-header h1 {
   margin: 0;
   font-size: 22px;
-  font-weight: 700;
-  color: #0f172a;
+  font-weight: 800;
+  color: var(--haru-text, #2A170E);
+  letter-spacing: -0.02em;
 }
 
 .btn-back-history {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  background: var(--haru-surface, #FFFFFF);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: var(--haru-radius-btn, 10px);
   padding: 8px 14px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: #475569;
+  color: var(--haru-text-2, #5D4A40);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.16s ease;
 }
 
 .btn-back-history:hover {
-  background: #e2e8f0;
+  background: var(--haru-accent-soft, #DCF5F5);
 }
 
 .btn-new-retroactive {
-  background: #059669;
-  color: white;
+  background: var(--haru-primary, #3469A6);
+  color: #FFFFFF;
   border: none;
-  border-radius: 8px;
-  padding: 10px 18px;
-  font-size: 14px;
-  font-weight: 600;
+  border-radius: var(--haru-radius-btn, 10px);
+  padding: 10px 16px;
+  font-size: 13.5px;
+  font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
   gap: 6px;
-  box-shadow: 0 2px 4px rgba(5, 150, 105, 0.2);
-  transition: background 0.2s;
+  box-shadow: 0 2px 6px rgba(52, 105, 166, 0.22);
+  transition: background 0.16s ease;
 }
 
 .btn-new-retroactive:hover {
-  background: #047857;
+  background: var(--haru-primary-hover, #295589);
 }
 
 /* KPIs */
@@ -256,17 +258,17 @@
 }
 
 .history-order-card {
-  background: white;
-  border-radius: 12px;
-  padding: 18px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
-  transition: box-shadow 0.2s, border-color 0.2s;
+  background: var(--haru-surface, #FFFFFF);
+  border-radius: var(--haru-radius-card, 14px);
+  padding: 16px;
+  border: 1px solid var(--haru-border, #CAE5E6);
+  box-shadow: var(--haru-shadow-sm);
+  transition: box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
 .history-order-card:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+  border-color: var(--haru-primary, #3469A6);
+  box-shadow: var(--haru-shadow-md);
 }
 
 .order-card-header {
@@ -418,19 +420,19 @@
 }
 
 .btn-edit-order {
-  background: #eff6ff;
-  color: #2563eb;
-  border: 1px solid #bfdbfe;
-  padding: 6px 14px;
-  border-radius: 6px;
+  background: var(--haru-primary-soft, #E5F1FC);
+  color: var(--haru-primary, #3469A6);
+  border: 1px solid rgba(52, 105, 166, 0.28);
+  padding: 7px 14px;
+  border-radius: 8px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.16s ease;
 }
 
 .btn-edit-order:hover {
-  background: #dbeafe;
+  background: #D4E6FA;
 }
 
 

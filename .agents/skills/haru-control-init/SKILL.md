@@ -17,13 +17,14 @@ Execute as instruções abaixo quando o usuário invocar esta skill ou pedir par
      - Se houver mudanças não salvas que impeçam o checkout, avise o usuário e pergunte como proceder antes de continuar.
      - Uma vez no branch principal (ou se já estiver nele), execute `git pull` para garantir que as atualizações mais recentes do remoto sejam baixadas.
 
-2. **Ler o HARU_CONTROL_INDEX.md:**
-   - Use a ferramenta `view_file` para ler todo o conteúdo do arquivo `HARU_CONTROL_INDEX.md` localizado na raiz do projeto.
-   - Siga as instruções do index para carregar `docs/PROJECT_CONTEXT.md` se precisar se aprofundar na arquitetura e glossário.
+2. **Ler o Contexto Principal:**
+   - Leia `HARU_CONTROL_INDEX.md` na raiz do projeto (e `AGENTS.md` se ainda não estiver carregado).
+   - Se `.tk/` (via `agent-context`) estiver presente, leia também `.tk/repo-profile.md` e `.tk/REPO_MEMORY.md`.
+   - Consulte `docs/PROJECT_CONTEXT.md` se precisar aprofundar na arquitetura e no glossário de domínio.
 
 3. **Verificar as Últimas Alterações & Estado Atual:**
-   - Leia `docs/HISTORY.md` (para ver o último log da fase ativa) e `docs/TASKS.md` (para ver o checklist de tarefas e bugs prioritários).
-   - Execute `git log -n 3 --oneline` no diretório do projeto para verificar as últimas alterações registradas no repositório.
+   - Leia o final de `docs/HISTORY.md` (último log da fase ativa) e `docs/TASKS.md` (bugs prioritários e tarefas em aberto).
+   - Execute `git log -n 5 --oneline` no diretório do projeto para verificar as últimas alterações registradas.
 
 4. **Gerar um Resumo Executivo para o Usuário:**
    - Apresente ao usuário um **resumo conciso** de:

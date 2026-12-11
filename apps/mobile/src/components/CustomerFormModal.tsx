@@ -126,7 +126,7 @@ export default function CustomerFormModal({ editingCustomer, onClose, onSuccess,
               <button
                 type="button"
                 className="btn-danger"
-                style={{ background: '#ff4757', color: 'white', border: 'none', padding: '16px', borderRadius: '8px', fontSize: '16px', fontWeight: 'bold', cursor: 'pointer', flex: 1 }}
+                style={{ flex: 1 }}
                 onClick={handleDelete}
                 disabled={formLoading}
               >

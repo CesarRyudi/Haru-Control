@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import "./FloatingActionButton.css";
 
 interface MenuItem {
-  icon: string;
+  icon: ReactNode;
   label: string;
   onClick: () => void;
 }
@@ -10,7 +10,7 @@ interface MenuItem {
 interface FloatingActionButtonProps {
   menuItems?: MenuItem[];
   onClick?: () => void;
-  icon?: string;
+  icon?: ReactNode;
 }
 
 export function FloatingActionButton({ menuItems, onClick, icon = "＋" }: FloatingActionButtonProps) {

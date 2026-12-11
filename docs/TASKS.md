@@ -3,7 +3,8 @@
 ## 🐛 Bugs Prioritários (BUGS.md)
 > **NOTA DE PRIORIDADE MÁXIMA:** Bugs listados nesta seção têm **prioridade absoluta de trabalho** sobre qualquer nova feature, refatoração ou ajuste normal do projeto. Sempre que um bug for reportado, registre-o primeiro em `docs/BUGS.md` com ID único (ex: `BUG-001`) e adicione-o no topo desta lista via skill `report-bug`.
 
-- `[ ]` **[BUG-011]** Subestimação severa na sugestão de fornada e filtro por completedAt em vez de createdAt — *[🟡 Implementado: filtro corrigido para createdAt no fuso BR e normalização dinâmica de pesos das semanas — ⏳ Aguardando Validação Prática]*
+- `[x]` **[BUG-012]** Falha no consumo de insumos/estoque (baixa de receitas) nas rotinas de entrada de estoque e produção — *[✅ Resolvido e validado na prática/E2E: baixa automática de insumos em 2 níveis (Massa -> Insumos e Cookie -> Massa + Insumos), preview ao vivo no Estoque e estorno atômico validados em Jest e Playwright contra PostgreSQL real]*
+- `[x]` **[BUG-011]** Subestimação severa na sugestão de fornada e filtro por completedAt em vez de createdAt — *[✅ Resolvido e validado em Jest (6 cenários incluindo consolidação de insumos compartilhados) e Playwright E2E (`08-baking-suggestion.spec.ts`)]*
 - `[x]` **[BUG-008]** Chave Pix de telefone rejeitada por ausência de prefixo internacional E.164 (+55) — *[✅ Resolvido e validado na prática pelo usuário no aplicativo bancário: código Pix Copia e Cola reconhecido com sucesso com chave internacional +55]*
 - `[x]` **[BUG-010]** Vazamento de scroll da página ao mover modal de sugestão de fornada no mobile — *[✅ Resolvido e validado na prática em Dev: flex min-height 0, remoção de overflow visible e liberação de gestos touch]*
 - `[x]` **[BUG-009]** Erro ao carregar previsão de fornada no modal por endpoint incorreto — *[✅ Resolvido e validado na prática em Dev: endpoint corrigido para /stock/baking-suggestion]*
@@ -181,6 +182,71 @@
     - Nova ação `📢 Divulgar Cookies Disponíveis` integrada ao menu do botão flutuante (FAB).
   - **Suíte de Testes Automatizados E2E (`e2e/`):**
     - Criado teste `07-broadcast-menu.spec.ts` cobrindo abertura, preenchimento, preview e cópia via clipboard, com 100% de sucesso (12/12 testes passando).
+- `[x]` **Edição Completa de Receitas (BOM) & Suporte a Peso/Rendimento Equivalente (Massas e Pacotes):**
+  - **Modelagem & Banco de Dados (`schema.prisma`):**
+    - Adicionados os campos `recipeYield` (`Decimal(10,4)`) e `recipeYieldUnit` (`String`) no modelo `Product` com migration `20261022214700_add_product_recipe_yield`.
+  - **Conversão Inteligente de Unidades (`@haru-control/utils`):**
+    - Implementadas as funções `areProductUnitsCompatible`, `getCompatibleUnitsForProduct`, `convertProductQuantity`, `getParentRecipeBatchFactor` e `getRecommendedStepForUnit`.
+    - Suporte completo a massas cadastradas em `un` ou `g`/`kg` com peso equivalente (ex: `1 massa = 1600g`, permitindo lançar `60g` de massa por cookie = `0,0375 un` e calculando proporcionalmente custos, manufatura e sugestão de fornada).
+  - **Edição de Receitas (`ProductsController`, `ProductsService` e `ProductRecipe.tsx`):**
+    - Novo endpoint `PATCH /products/:id/recipe/:recipeItemId` para editar quantidade, unidade e insumo de itens existentes na ficha técnica.
+    - Cards clicáveis na tela de Receita (`ProductRecipe.tsx`) abrindo o modal em modo de edição, com chips rápidos de gramatura (`30g`, `50g`, `60g`, `80g`, `100g`...) e cálculo automático da soma dos pesos dos ingredientes da receita.
+  - **Entrada Flexível de Pacotes no Estoque (`Stock.tsx`):**
+    - Seletor de unidade na entrada de estoque (`g`, `kg`, `ml`, `L`) e atalhos rápidos de pacotes (`Pacote 500g`, `Pacote 1kg`, `Pacote 2kg`, `Pacote 5kg`) com conversão automática para a unidade do produto.
+  - **Suíte de Testes Unitários e E2E (`unit-conversion.spec.ts`, `products.service.spec.ts` e `10-recipes-yield.spec.ts`):**
+    - Configuração unificada do Jest com `ts-jest` em `jest.config.js` e aprovação de 100% nas 4 suítes unitárias (20/20 testes passando).
+    - Criado spec E2E Playwright `e2e/specs/10-recipes-yield.spec.ts` validando definição de 1600g na Massa, adição de 60g no Cookie e edição do item na receita para 80g.
+  - **Entrada Simples de Massa no Estoque com Rendimento Equivalente (`Stock.tsx` & `unit-conversion.ts`):**
+    - Dinamicidade 100% orientada aos metadados do produto (`product.recipeYield` e `product.recipeYieldUnit`), sem valores fixos ou hardcoded.
+    - Abertura inteligente do modal de entrada pré-preenchendo a unidade do rendimento (`g`) e a quantidade da receita para produtos com rendimento cadastrado.
+    - Painel de atalhos rápidos de fornada (`🥣 1 Receita (X g)`, `🥣 2 Receitas (2X g)`, `🥣 ½ Receita (X/2 g)`).
+    - Conversão automática bidirecional entre unidades compatíveis (`convertQuantityBetweenUnits`) ao trocar de unidade no select sem perder o valor.
+    - Correção do label do campo (`Quantidade a adicionar (${entryUnit})`) e step calibrado por unidade.
+    - Calibração semântica dos badges e rótulos (`Stock.tsx`, `Products.tsx`, `ProductRecipe.tsx`): exibição dinâmica de `1 receita = X g` quando a unidade de estoque do produto é gramas/massa (`g`), e `1 un = X g` quando a unidade for inteira (`un`).
+    - Exibição de peso e receitas estimadas no card de estoque da massa (ex: `~2 receitas`).
+- `[x]` **Higienização de Repositório, Segurança e Elevação para Padrão Internacional SaaS:**
+  - Remoção de IP local hardcoded e vazamentos de PIN nos logs de autenticação.
+  - Anonimização da chave Pix no `.env.example` (+5511999999999).
+  - Remoção de caminhos absolutos do Windows e padronização de comandos cross-platform em `SETUP.md`.
+  - Exclusão de código morto (`Manufacturing.tsx`, mock `ui.tsx`, anotações `TODO.md`) e higienização de artefatos de IA em `docs/SPECIFICATIONS.md`.
+  - Eliminação de `console.log` dispersos no backend e frontend em prol de `Logger.debug`.
+  - Reforço estrito de tipagem TypeScript com novos DTOs (`CreateCategoryDto`, `UpdateCategoryDto`, `CreateBatchOrderDto`) e eliminação de `any` em categorias, pedidos, `Order.items` e `Insights.tsx`.
+  - Reescrita do `README.md` em inglês técnico de nível sênior internacional para SaaS dos EUA.
+  - Validação de 100% dos testes unitários sem poluição de log e build do monorepo Nx com zero erros.
+- `[x]` **Quick Wins de Engenharia e Padrão Internacional de Contratação (SaaS US):**
+  - Sanitização de dados pessoais e chaves Pix hardcoded em código e testes (`BroadcastMenuModal.tsx`, `OrderBoard.tsx`, `pix.spec.ts`, `07-broadcast-menu.spec.ts` e `.env.example`).
+  - Geração 100% local e offline do QR Code Pix via `qrcode.react` (`QRCodeSVG`), eliminando chamada externa insegura para `api.qrserver.com`.
+  - Erradicação de `any` em `OrderBoard.tsx` (`OrderCardProps`, iterações de `OrderItem`, `formatAckTime`) e no backend em `orders.service.ts` (`formatOrder` com Prisma payload type, `where: Prisma.OrderWhereInput`, `dateFilter: Prisma.DateTimeFilter`, `updateData: Prisma.OrderUncheckedUpdateInput`).
+  - Alinhamento de tom do `README.md` para destacar Mobile POS & KDS com Ledger Contábil e BOM com precisão técnica e honestidade sobre a proteção de quiosque.
+  - Configuração da esteira de linting com `.eslintrc.json` e script `"lint"` no `package.json`, corrigindo pendências e alcançando zero erros de lint.
+- `[x]` **Redesign Completo de UI/UX — Design System "Haru Original" (Identidade da Mascote):**
+  - Centralização de tokens CSS em `apps/mobile/src/styles.css` com a paleta real extraída da mascote (`#F3FAFA`, `#3469A6`, `#78D8D8`/`#16838D`, `#FCC06C`, `#2A170E`) e fonte `Plus Jakarta Sans`.
+  - Migração de emojis de navegação e ações para ícones vetoriais `lucide-react` (`BottomNavigation`, `OrderBoard`, `Stock`, `PinLogin`).
+  - Inclusão do ícone oficial da mascote (`/icon.png`) no `PinLogin`, `OrderBoard` e `Stock`.
+  - Melhorias de usabilidade: faixa operacional e abas segmentadas no Kanban (sem *double-boxing* e sem truncamento de itens), hierarquia `2:1` nos botões de avanço/voltar, barra de ações rápidas + busca e filtro de negativos no Estoque, e paleta unificada em todas as telas (`OrderForm`, `Insights`, `Products`, `Customers`, `OrderHistory`, `Help` e modais).
+  - Validação completa com `npm run build` (4/4), `npm test` (24/24) e suíte E2E Playwright (16/16 aprovados).
+- `[x]` **Hardening Pré-Produção, Z-Index Global e Fechamento Completo do Fluxo de Receitas (BOM):**
+  - **Bloqueador de Deploy (`Dockerfile.mobile`):** Declarados `ARG` e `ENV` para `VITE_PIX_KEY`, `VITE_PIX_NAME`, `VITE_PIX_CITY` e `VITE_CATALOG_URL` no build Docker do frontend.
+  - **Correção Global de `z-index`:** Modais (`.modal-overlay`, `.order-modal-overlay`, `.cart-drawer-overlay`) elevados para `z-index: 2000` (acima do FAB e `BottomNavigation` em `1000`) e `Toast` para `11000`.
+  - **Integridade & Estabilidade de Receitas (`ProductsService`, `ProductsController`, `@haru-control/utils`):**
+    - Bloqueio de auto-referência, ciclos indiretos (`A -> B -> A`) e quantidade `<= 0` na API.
+    - Bloqueio de troca de unidade ou remoção de `recipeYield` quando quebrar receitas dependentes (`usedIn`), e erro amigável (`400`) ao tentar excluir produto em uso (sem `500`).
+    - Correção da conversão de equivalência de estoque para `kg -> g` e rendimento em `un` (`formatProductYieldBadge`, `formatStockYieldEquivalence`, inclusão de `un` no select de `Products.tsx`).
+    - Novo cálculo recursivo de **CMV** (`calculateRecursiveBomCost`) descendo sub-receitas (Cookie ➔ Massa sem preço ➔ Insumos), usado no resumo da receita e no custo de descartes (`StockService`).
+    - Novos endpoints `GET /products/:id/recipe/details` (CMV, margem, peso e uso reverso `usedIn`) e `POST /products/:id/recipe/copy` (cópia de receita em modo `merge` ou `replace`).
+  - **Produção, Preview, Estorno & Performance no Estoque (`StockService`, `Stock.tsx`, `BakingSuggestionService`):**
+    - Migration aditiva `20261210221322_add_ledger_batch_id` adicionando `batch_id` em `ledger_entries` para vincular produção e consumos.
+    - Novos endpoints `GET /stock/history` e `POST /stock/ledger/:id/reverse` (estorno contábil imutável devolvendo insumos consumidos atomicamente).
+    - Otimização de `getStockSnapshot()` eliminando N+1 queries via `groupBy` único.
+    - Consolidação real de insumos/massas compartilhados em `BakingSuggestionService` (`consolidatedIngredients` + painel consolidado e WhatsApp unificado em `BakingSuggestionModal.tsx`).
+    - Melhorias de UX em `Products.tsx` (busca, filtros, botão direto `Receita (N)`, `Toast`), `ProductRecipe.tsx` (ações de 1 toque, busca + adição contínua, card de CMV/margem, uso reverso, cópia de receita, layout 1 coluna sem overflow) e `Stock.tsx` (abas `Entrada / Produção` vs `Ajuste de Saldo`, preview ao vivo de baixa de insumos e modal de Histórico/Estorno).
+  - **Validação:** `npm run lint` (0 erros), Jest (`32/32`), `npm run build` (`4/4`) e Playwright E2E (`17/17`, incluindo ciclo completo real de produção + baixa de insumos + estorno).
+- `[x]` **Preparação para Antigravity Cloud (Remote Agents) & Integração `agent-toolkit` / `agent-context`:**
+  - Consolidação das regras do workspace em `AGENTS.md` na raiz (carregamento automático no Antigravity Cloud e ponte `CLAUDE.md` via `tk-link`).
+  - Criação de `.agents/environment.json` para bootstrap automático em sandboxes remotos (`npm ci --legacy-peer-deps && npm run prisma:generate`).
+  - Ajuste do `.gitignore` para versionar `.agents/` (`environment.json` e `skills/`) e `HARU_CONTROL_INDEX.md` (mantendo `.gemini/` ignorado).
+  - Atualização de `HARU_CONTROL_INDEX.md`, `docs/PROJECT_CONTEXT.md` e skills (`.agents/skills/haru-control-init`, `.agents/skills/report-bug`) para refletir o estado real da Fase 2 e compatibilidade cloud/cross-agent.
+  - Vinculação via `tk-link` ao `agent-context/Haru-Control/` com `repo-profile.md` e `REPO_MEMORY.md` populados.
 - `[ ]` **Módulo Seguro de Sincronização e Importação de Dados (Produção ➔ Dev):**
   - **Exportação Segura em Produção (`apps/api`):**
     - Endpoint fechado `GET /admin/database/export` protegido por chave secreta dedicada no header (`X-Database-Sync-Key`) com comparação em tempo constante (`crypto.timingSafeEqual`).
@@ -191,6 +257,21 @@
     - Limpeza prévia atômica com `TRUNCATE ... CASCADE` e recarga ordenada de todos os registros via transação Prisma, tratando compatibilidade de migrations entre ambientes.
   - **Automação & Script de Carga:**
     - Script no monorepo (`npm run db:pull-prod`) para sincronizar a base de dev com a produção sob demanda ou semanalmente com 1 comando.
+- `[ ]` **Unificação da Seleção de Receitas / Ingredientes com a Tela do Carrinho (`OrderForm`):**
+  - **Contexto & Objetivo:** Mudar a forma de seleção de itens e ingredientes de receitas para utilizar a mesma interface visual de catálogo em grade com carrinho (`OrderForm`), já padronizada e utilizada nos pedidos normais, históricos e no módulo de descarte de estoque (`?mode=waste`).
+  - **Fluxo Visual Mobile-First:**
+    - Permitir selecionar ingredientes/itens da receita navegando pela árvore de categorias e subcategorias visuais com cards intuitivos de produtos e insumos.
+    - Controles de quantidade e unidade diretamente na grade ou no drawer, com gaveta inferior deslizante (Drawer de Carrinho `🛒`) para revisar todos os insumos selecionados de uma só vez.
+    - Eliminar a necessidade de adicionar ingredientes um a um via modais isolados e múltiplos dropdowns `<select>` sequenciais em `ProductRecipe.tsx`.
+    - Botão de salvamento em lote para persistir a ficha técnica (BOM) do produto de forma rápida e atômica.
+  - **Integração Técnica:**
+    - Avaliar a extensão do `OrderForm` com um novo modo de operação (ex: `mode=recipe` recebendo `productId` alvo) ou componentização reutilizável do grid de produtos + carrinho (`CartDrawer`) para montagem ágil de receitas.
+- `[ ]` **Campo de Busca Textual (Search) Frontend no Catálogo de Produtos (`OrderForm`):**
+  - **Contexto & Objetivo:** Permitir pesquisar rapidamente produtos e insumos pelo nome diretamente na grade do catálogo visual utilizada nos pedidos, históricos, descartes e na futura seleção de receitas.
+  - **Execução Leve no Frontend (Client-Side):**
+    - A filtragem deve ocorrer instantaneamente no próprio frontend à medida que o operador digita, aproveitando que a quantidade de itens no catálogo é gerenciável e sem necessidade de paginação ou chamadas à API.
+    - Filtrar itens por nome (`normalize` / case-insensitive) e ocultar automaticamente categorias e subcategorias que ficarem sem produtos correspondentes após o filtro.
+    - Botão rápido para limpar o campo de busca com 1 toque (`✕`).
 
 ---
 

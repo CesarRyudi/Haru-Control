@@ -1,7 +1,9 @@
 .order-form {
-  padding: 20px;
+  padding: 16px 16px 100px;
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--haru-bg, #F3FAFA);
+  max-width: 1100px;
+  margin: 0 auto;
 }
 
 .form-header {
@@ -18,17 +20,20 @@
 }
 
 .btn-back {
-  background: white;
-  border: 1px solid #e0e0e0;
-  padding: 8px 16px;
-  border-radius: 8px;
-  font-size: 16px;
+  background: var(--haru-surface, #FFFFFF);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  color: var(--haru-text, #2A170E);
+  padding: 8px 14px;
+  border-radius: var(--haru-radius-btn, 10px);
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.16s ease;
 }
 
 .btn-back:hover {
-  background: #f5f5f5;
+  background: var(--haru-accent-soft, #DCF5F5);
+  border-color: var(--haru-accent-bright, #78D8D8);
 }
 
 .form-mode-select-wrapper {
@@ -38,28 +43,30 @@
 }
 
 .form-mode-select {
-  padding: 8px 12px;
-  background: white;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 8px;
+  padding: 9px 14px;
+  background: var(--haru-surface, #FFFFFF);
+  border: 1.5px solid var(--haru-border, #CAE5E6);
+  border-radius: var(--haru-radius-input, 10px);
   font-size: 14px;
-  font-weight: 600;
-  color: #1e293b;
+  font-weight: 700;
+  color: var(--haru-text, #2A170E);
   cursor: pointer;
   outline: none;
-  transition: all 0.2s;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: all 0.16s ease;
+  box-shadow: var(--haru-shadow-sm);
 }
 
 .form-mode-select:focus {
-  border-color: #4f46e5;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+  border-color: var(--haru-primary, #3469A6);
+  box-shadow: 0 0 0 3px rgba(52, 105, 166, 0.15);
 }
 
 .form-header h1 {
-  font-size: 24px;
-  color: #333;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--haru-text, #2A170E);
   margin: 0;
+  letter-spacing: -0.02em;
 }
 
 .form-content {
@@ -70,79 +77,83 @@
 
 .products-section,
 .cart-section {
-  background: white;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  background: var(--haru-surface, #FFFFFF);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: var(--haru-radius-card, 14px);
+  padding: 18px;
+  box-shadow: var(--haru-shadow-sm);
 }
 
 .products-section h2,
 .cart-section h2 {
-  font-size: 20px;
-  color: #333;
-  margin-bottom: 16px;
-  padding-bottom: 12px;
-  border-bottom: 2px solid #f0f0f0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--haru-text, #2A170E);
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid var(--haru-surface-2, #E6F5F5);
 }
 
 .order-form .products-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
   gap: 12px;
 }
 
 .order-form .product-card {
-  background: #fafafa;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  padding: 16px;
+  background: var(--haru-surface-subtle, #F8FCFC);
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: 12px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: stretch;
   text-align: center;
-  gap: 12px;
-  transition: all 0.2s;
+  gap: 10px;
+  transition: all 0.16s ease;
 }
 
 .order-form .product-card:hover {
-  border-color: #667eea;
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.1);
+  border-color: var(--haru-primary, #3469A6);
+  box-shadow: var(--haru-shadow-sm);
 }
 
 .order-form .product-info h3 {
-  font-size: 16px;
-  color: #333;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--haru-text, #2A170E);
   margin-bottom: 4px;
 }
 
 .product-unit {
   font-size: 12px;
-  color: #999;
-  margin-bottom: 8px;
+  color: var(--haru-text-muted, #84746B);
+  margin-bottom: 6px;
 }
 
 .product-price {
-  font-size: 18px;
-  font-weight: 700;
-  color: #667eea;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--haru-primary, #3469A6);
+  font-variant-numeric: tabular-nums;
 }
 
 .btn-add-wide {
-  background: #667eea;
-  color: white;
+  background: var(--haru-primary, #3469A6);
+  color: #FFFFFF;
   border: none;
   width: 100%;
   padding: 10px;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 600;
+  border-radius: var(--haru-radius-btn, 10px);
+  font-size: 14.5px;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.16s ease;
 }
 
 .btn-add-wide:hover {
-  background: #5568d3;
+  background: var(--haru-primary-hover, #295589);
 }
 
 .product-card .item-controls {
@@ -209,44 +220,46 @@
 }
 
 .btn-qty {
-  background: #667eea;
-  color: white;
+  background: var(--haru-primary, #3469A6);
+  color: #FFFFFF;
   border: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
   font-size: 18px;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.16s ease;
 }
 
 .btn-qty:hover {
-  background: #5568d3;
+  background: var(--haru-primary-hover, #295589);
 }
 
 .qty-input {
   width: 60px;
   text-align: center;
   padding: 6px;
-  border: 1px solid #e0e0e0;
-  border-radius: 6px;
-  font-size: 16px;
+  border: 1.5px solid var(--haru-border, #CAE5E6);
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .btn-remove {
-  background: #e74c3c;
-  color: white;
+  background: var(--haru-danger, #C5394A);
+  color: #FFFFFF;
   border: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
   font-size: 16px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.16s ease;
 }
 
 .btn-remove:hover {
-  background: #c0392b;
+  background: var(--haru-danger-hover, #A62B3A);
 }
 
 .order-details-card {
@@ -438,19 +451,19 @@
 
 .btn-save {
   width: 100%;
-  background: #2ecc71;
-  color: white;
+  background: var(--haru-success, #1E7E58);
+  color: #FFFFFF;
   border: none;
-  padding: 16px;
-  border-radius: 8px;
-  font-size: 18px;
-  font-weight: 600;
+  padding: 15px;
+  border-radius: var(--haru-radius-btn, 10px);
+  font-size: 16.5px;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.16s ease;
 }
 
 .btn-save:hover:not(:disabled) {
-  background: #27ae60;
+  background: var(--haru-success-hover, #176647);
 }
 
 .btn-save:disabled {
@@ -711,21 +724,22 @@
 
 .floating-cart-bar {
   position: fixed;
-  bottom: 20px;
+  bottom: 18px;
   left: 16px;
   right: 16px;
-  background: #1e293b;
-  color: white;
+  background: var(--haru-text, #2A170E);
+  color: #FFFFFF;
+  border: 1px solid rgba(120, 216, 216, 0.35);
   border-radius: 14px;
-  padding: 12px 18px;
+  padding: 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 12px 28px rgba(42, 23, 14, 0.32);
   z-index: 99;
   cursor: pointer;
-  animation: slideUpFloat 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  transition: transform 0.2s, opacity 0.2s;
+  animation: slideUpFloat 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.16s ease;
 }
 
 .floating-cart-bar:active {
@@ -750,17 +764,17 @@
 }
 
 .floating-cart-badge {
-  background: #667eea;
-  color: white;
+  background: var(--haru-accent-bright, #78D8D8);
+  color: var(--haru-text, #2A170E);
   border-radius: 9999px;
   min-width: 28px;
   height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
-  font-size: 14px;
-  padding: 0 6px;
+  font-weight: 800;
+  font-size: 13.5px;
+  padding: 0 7px;
 }
 
 .floating-cart-text {
@@ -771,20 +785,20 @@
 .floating-cart-title {
   font-size: 14px;
   font-weight: 700;
-  color: #f8fafc;
+  color: #FFFFFF;
 }
 
 .floating-cart-price {
   font-size: 13px;
   font-weight: 600;
-  color: #cbd5e1;
+  color: var(--haru-cookie-bright, #FCC06C);
 }
 
 .floating-cart-btn {
-  background: #667eea;
-  color: white;
+  background: var(--haru-primary, #3469A6);
+  color: #FFFFFF;
   border: none;
-  border-radius: 8px;
+  border-radius: 9px;
   padding: 8px 14px;
   font-size: 13px;
   font-weight: 700;
@@ -792,12 +806,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  transition: background 0.2s;
-  box-shadow: 0 2px 6px rgba(102, 126, 234, 0.3);
+  transition: background 0.16s ease;
 }
 
 .floating-cart-btn:hover {
-  background: #5568d3;
+  background: var(--haru-primary-hover, #295589);
 }
 
 /* Modal Drawer Overlay */
@@ -806,7 +819,7 @@
   inset: 0;
   background: rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(3px);
-  z-index: 1000;
+  z-index: 2000;
   display: flex;
   align-items: flex-end;
   animation: fadeInDrawer 0.2s ease-out;
@@ -1109,23 +1122,23 @@
 
 .btn-drawer-checkout {
   width: 100%;
-  background: #2ecc71;
-  color: white;
+  background: var(--haru-success, #1E7E58);
+  color: #FFFFFF;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--haru-radius-btn, 10px);
   padding: 14px;
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.2s;
-  box-shadow: 0 4px 12px rgba(46, 204, 113, 0.25);
+  transition: background 0.16s ease;
+  box-shadow: 0 4px 12px rgba(30, 126, 88, 0.24);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .btn-drawer-checkout:hover:not(:disabled) {
-  background: #27ae60;
+  background: var(--haru-success-hover, #176647);
 }
 
 .btn-drawer-checkout:disabled {

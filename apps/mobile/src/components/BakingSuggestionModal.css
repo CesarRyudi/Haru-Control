@@ -44,8 +44,8 @@
 
 .baking-modal-header {
   padding: 14px 18px;
-  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
-  border-bottom: 1px solid #fed7aa;
+  background: var(--haru-cookie-soft, #FEF3DC);
+  border-bottom: 1px solid var(--haru-cookie, #F4B95A);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -63,8 +63,8 @@
 .baking-modal-title h2,
 .baking-suggestion-title h2 {
   font-size: 1.05rem;
-  font-weight: 700;
-  color: #9a3412;
+  font-weight: 800;
+  color: var(--haru-cookie-text, #854F07);
   margin: 0;
   display: flex;
   align-items: center;
@@ -72,7 +72,7 @@
 }
 
 .baking-badge-count {
-  background: #ea580c;
+  background: var(--haru-warning, #C87E16);
   color: #ffffff;
   font-size: 0.75rem;
   font-weight: 700;
@@ -165,16 +165,16 @@
 }
 
 .horizon-chip:hover {
-  border-color: #ea580c;
-  color: #ea580c;
+  border-color: var(--haru-primary, #3469A6);
+  color: var(--haru-primary, #3469A6);
 }
 
 .horizon-chip.active {
-  background: #ea580c;
-  border-color: #ea580c;
+  background: var(--haru-primary, #3469A6);
+  border-color: var(--haru-primary, #3469A6);
   color: #ffffff;
-  font-weight: 600;
-  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.25);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(52, 105, 166, 0.25);
 }
 
 /* Seletor de Período Dropdown (Padrão Insights) */
@@ -310,19 +310,19 @@
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  background: #ea580c;
+  background: var(--haru-primary, #3469A6);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--haru-radius-btn, 10px);
   color: #ffffff;
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.25);
+  box-shadow: 0 2px 6px rgba(52, 105, 166, 0.25);
   transition: all 0.15s ease;
 }
 
 .btn-baking-bake-all:hover {
-  background: #c2410c;
+  background: var(--haru-primary-hover, #295589);
 }
 
 /* Lista de Produtos Sugeridos */
@@ -535,19 +535,19 @@
 
 .btn-baking-modal-bake {
   padding: 10px 18px;
-  background: #ea580c;
+  background: var(--haru-primary, #3469A6);
   color: #ffffff;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--haru-radius-btn, 10px);
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.25);
+  box-shadow: 0 2px 6px rgba(52, 105, 166, 0.25);
   transition: all 0.15s ease;
 }
 
 .btn-baking-modal-bake:hover {
-  background: #c2410c;
+  background: var(--haru-primary-hover, #295589);
 }
 
 /* Modal de Confirmação da Fornada (Nested Sheet) */
@@ -695,22 +695,136 @@
 
 .btn-bake-confirm {
   padding: 8px 16px;
-  background: #ea580c;
+  background: var(--haru-success, #1E7E58);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--haru-radius-btn, 10px);
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 700;
   color: #ffffff;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.25);
+  box-shadow: 0 2px 6px rgba(30, 126, 88, 0.25);
 }
 
 .btn-bake-confirm:hover {
-  background: #c2410c;
+  background: var(--haru-success-hover, #176647);
 }
 
 .btn-bake-confirm:disabled,
 .btn-bake-cancel:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+
+/* === Resumo Consolidado de Insumos / Massas da Fornada === */
+.baking-consolidated-box {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--haru-border, #CAE5E6);
+  background: var(--haru-surface-tint, #F3FAFA);
+}
+
+.baking-consolidated-box.has-shortage {
+  background: #FFF7ED;
+  border-color: #FDBA74;
+}
+
+.baking-consolidated-box.all-ok {
+  background: var(--haru-success-soft, #E6F7EF);
+  border-color: rgba(30, 126, 88, 0.3);
+}
+
+.baking-consolidated-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.baking-consolidated-header strong {
+  display: block;
+  font-size: 13px;
+  color: var(--haru-text, #2A170E);
+}
+
+.baking-consolidated-sub {
+  display: block;
+  font-size: 11.5px;
+  color: var(--haru-text-muted, #6E584B);
+}
+
+.baking-consolidated-toggle {
+  border: 1px solid var(--haru-border, #CAE5E6);
+  background: #FFFFFF;
+  color: var(--haru-primary, #3469A6);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.baking-consolidated-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.baking-consolidated-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  border: 1px solid var(--haru-border, #CAE5E6);
+  font-size: 12.5px;
+}
+
+.baking-consolidated-item.shortage {
+  border-color: rgba(197, 57, 74, 0.35);
+  background: #FFFDFD;
+}
+
+.baking-consolidated-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.baking-consolidated-batch {
+  font-size: 11px;
+  color: var(--haru-primary, #3469A6);
+  font-weight: 600;
+}
+
+.baking-consolidated-nums {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.baking-consolidated-nums .shortage-text {
+  color: var(--haru-danger, #C5394A);
+  font-weight: 800;
+  font-size: 12px;
+}
+
+.baking-consolidated-nums .ok-text {
+  color: var(--haru-success, #1E7E58);
+  font-weight: 800;
+  font-size: 12px;
+}
+
+.baking-consolidated-nums .detail-text {
+  font-size: 11px;
+  color: var(--haru-text-muted, #6E584B);
 }

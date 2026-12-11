@@ -38,8 +38,14 @@ export interface Product {
   isSellable?: boolean;
   isPurchasable?: boolean;
   description?: string | null;
+  recipeYield?: number | null;
+  recipeYieldUnit?: string | null;
   category?: Category | null;
   subcategory?: Subcategory | null;
+  _count?: {
+    recipeItems?: number;
+    usedIn?: number;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -67,7 +73,7 @@ export interface Order {
   createdAt: Date;
   updatedAt: Date;
   customer?: Customer | null;
-  items?: any[];
+  items?: OrderItem[];
 }
 
 export interface OrderItem {
@@ -76,6 +82,7 @@ export interface OrderItem {
   productId: string;
   quantity: number;
   unitPrice: number;
+  product?: Product | null;
 }
 
 export interface Sale {
@@ -112,9 +119,10 @@ export interface LedgerEntry {
   id: string;
   productId: string;
   orderId: string | null;
+  batchId?: string | null;
   quantity: number;
   type: string;
-  wasteReason?: WasteReason | null;
+  wasteReason?: WasteReason | string | null;
   notes?: string | null;
   createdAt: Date;
 }
@@ -155,6 +163,8 @@ export interface CreateProductDto {
   isSellable?: boolean;
   isPurchasable?: boolean;
   description?: string;
+  recipeYield?: number | null;
+  recipeYieldUnit?: string | null;
 }
 
 export interface UpdateProductDto {
@@ -166,6 +176,8 @@ export interface UpdateProductDto {
   isSellable?: boolean;
   isPurchasable?: boolean;
   description?: string;
+  recipeYield?: number | null;
+  recipeYieldUnit?: string | null;
 }
 
 export interface CreateOrderItemDto {
@@ -234,6 +246,75 @@ export interface WasteMetrics {
   estimatedLossCost: number;
   byReason: WasteMetricsItem[];
   topWastedProducts: TopWastedProduct[];
+}
+
+export interface InsightsMetrics {
+  period: {
+    startDate: string;
+    endDate: string;
+  };
+  summary: {
+    totalRevenue: number;
+    productsRevenue: number;
+    deliveryRevenue: number;
+    totalOrders: number;
+    averageTicket: number;
+    totalCookiesSold: number;
+  };
+  monthlyProjection: MonthlyProjection;
+  wasteMetrics: WasteMetrics;
+  revenueComposition: {
+    productsRevenue: number;
+    deliveryRevenue: number;
+    totalRevenue: number;
+    productsPercent: number;
+    deliveryPercent: number;
+  };
+  dailyEvolution: {
+    date: string;
+    formattedDate: string;
+    revenue: number;
+    ordersCount: number;
+  }[];
+  topProductsByQuantity: {
+    productId: string;
+    productName: string;
+    quantity: number;
+    revenue: number;
+  }[];
+  topProductsByRevenue: {
+    productId: string;
+    productName: string;
+    quantity: number;
+    revenue: number;
+  }[];
+  salesByCategory: {
+    name: string;
+    revenue: number;
+    quantity: number;
+    percentage: number;
+  }[];
+  peakHours: {
+    hour: string;
+    hourNumber: number;
+    ordersCount: number;
+    revenue: number;
+  }[];
+  dayOfWeekMovement: {
+    dayIndex: number;
+    dayName: string;
+    shortName: string;
+    ordersCount: number;
+    revenue: number;
+  }[];
+  topCustomers: {
+    customerId: string;
+    name: string;
+    phone?: string;
+    ordersCount: number;
+    totalSpent: number;
+    averageSpent: number;
+  }[];
 }
 
 // Response types
@@ -312,12 +393,74 @@ export interface BakingSuggestionItem {
   missingIngredients: MissingIngredient[];
 }
 
+export interface ConsolidatedIngredient {
+  productId: string;
+  productName: string;
+  unit: string;
+  required: number;
+  available: number;
+  missing: number;
+  batchesNeeded?: number | null;
+  batchesMissing?: number | null;
+  recipeYield?: number | null;
+  recipeYieldUnit?: string | null;
+  usedByProducts: { productName: string; quantity: number }[];
+}
+
 export interface BakingSuggestionResponse {
   startDate: string;
   targetDate: string;
   daysCount: number;
   safetyMargin: number;
   items: BakingSuggestionItem[];
+  consolidatedIngredients?: ConsolidatedIngredient[];
+}
+
+export interface RecipeUsedInItem {
+  id: string;
+  parentId: string;
+  parentName: string;
+  parentUnit: string;
+  quantity: number;
+  unit: string;
+}
+
+export interface RecipeDetailsResponse {
+  items: {
+    id: string;
+    childId: string;
+    quantity: number;
+    unit: string;
+    child: Product;
+    estimatedCost: number;
+  }[];
+  usedIn: RecipeUsedInItem[];
+  batchFactor: number;
+  totalWeightGrams: number;
+  costSummary: {
+    batchCost: number;
+    unitCost: number;
+    sellingPrice: number;
+    marginAmount: number;
+    marginPercent: number | null;
+    hasZeroPriceIngredients: boolean;
+  };
+}
+
+export interface StockLedgerHistoryItem {
+  id: string;
+  productId: string;
+  productName: string;
+  productUnit: string;
+  quantity: number;
+  type: string;
+  wasteReason?: WasteReason | string | null;
+  notes?: string | null;
+  orderId?: string | null;
+  batchId?: string | null;
+  isReversed?: boolean;
+  canReverse?: boolean;
+  createdAt: string;
 }
 
 export interface StockInBatchItemDto {

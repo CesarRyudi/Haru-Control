@@ -12,7 +12,7 @@ Execute o fluxo abaixo rigorosamente quando esta skill for invocada ou quando o 
 ## Instruções Passo a Passo
 
 ### 1. Ler os Arquivos de Controle de Bugs
-- Execute a ferramenta `view_file` para ler `docs/BUGS.md` e `docs/TASKS.md`.
+- Leia `docs/BUGS.md` e `docs/TASKS.md`.
 - Analise a tabela **"📌 Índice de Bugs"** em `docs/BUGS.md` para determinar o **próximo ID sequencial** disponível (ex: se o último registrado for `BUG-002`, o próximo será `BUG-003`; se apenas o exemplo `BUG-000` existir, inicie em `BUG-001`).
 
 ### 2. Triagem e Investigação Preliminar do Código
@@ -22,7 +22,7 @@ Execute o fluxo abaixo rigorosamente quando esta skill for invocada ou quando o 
     - `🔴 Alta (Bloqueante/Crash/Perda de Dados)`
     - `🟡 Média (Funcionalidade Degrada/Workaround Existe)`
     - `🟢 Baixa (UI/Cosmético/Pequeno Ajuste)`
-- **Investigação Ativa:** Se o usuário reportou apenas o sintoma, use ferramentas como `grep_search` e `view_file` nos arquivos do projeto para mapear rapidamente os **Componentes / Arquivos Afetados** e formular uma hipótese inicial de **Onde está o problema** e **Como foi introduzido (Causa Raiz)**.
+- **Investigação Ativa:** Se o usuário reportou apenas o sintoma, pesquise e leia os arquivos relevantes do projeto para mapear rapidamente os **Componentes / Arquivos Afetados** e formular uma hipótese inicial de **Onde está o problema** e **Como foi introduzido (Causa Raiz)**.
 
 ### 3. Registrar o Bug em `docs/BUGS.md`
 - Atualize `docs/BUGS.md`:

@@ -214,3 +214,381 @@ export function convertQuantity(quantity: number, fromUnit: string, toUnit: stri
     `Incompatibilidade de unidades: Não é possível converter '${fromUnit}' (${dimNameFrom}) para '${toUnit}' (${dimNameTo}).`
   );
 }
+
+
+export interface UnitConvertibleProduct {
+  unit?: string | null;
+  recipeYield?: number | string | { toString(): string } | null;
+  recipeYieldUnit?: string | null;
+}
+
+/**
+ * Verifica se uma unidade de receita é compatível com um produto,
+ * considerando tanto a unidade principal (unit) quanto o rendimento/peso equivalente (recipeYieldUnit).
+ */
+export function areProductUnitsCompatible(
+  recipeUnit?: string | null,
+  product?: UnitConvertibleProduct | null
+): boolean {
+  if (!product) return false;
+  if (areUnitsCompatible(recipeUnit, product.unit)) {
+    return true;
+  }
+
+  const yieldVal = Number(product.recipeYield || 0);
+  if (yieldVal > 0 && product.recipeYieldUnit) {
+    if (areUnitsCompatible(recipeUnit, product.recipeYieldUnit)) {
+      return true;
+    }
+    const normRecipe = normalizeUnit(recipeUnit);
+    if (normRecipe === 'un' && areUnitsCompatible(product.unit, product.recipeYieldUnit)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Retorna a lista de unidades compatíveis para usar este produto como ingrediente ou dar entrada no estoque.
+ */
+export function getCompatibleUnitsForProduct(
+  product?: UnitConvertibleProduct | null
+): Array<{ value: string; label: string }> {
+  if (!product) {
+    return [{ value: 'un', label: 'un (unidade)' }];
+  }
+
+  const baseUnits = getCompatibleUnits(product.unit);
+  const yieldVal = Number(product.recipeYield || 0);
+
+  if (yieldVal > 0 && product.recipeYieldUnit) {
+    const normStock = normalizeUnit(product.unit);
+    const normYield = normalizeUnit(product.recipeYieldUnit);
+    const yieldUnits = getCompatibleUnits(normYield);
+
+    const seen = new Set<string>();
+    const result: Array<{ value: string; label: string }> = [];
+
+    // Se o produto está em 'un'/'pct'/'cx', mas tem peso/volume equivalente (ex: 1 massa = 1600g),
+    // oferecemos as unidades de peso/volume primeiro (g, kg) e a unidade original com o peso descritivo
+    const stockDim = getUnitDimension(normStock);
+    if (stockDim === 'count' || stockDim === 'custom') {
+      for (const u of yieldUnits) {
+        if (!seen.has(u.value)) {
+          seen.add(u.value);
+          result.push(u);
+        }
+      }
+      for (const u of baseUnits) {
+        if (!seen.has(u.value)) {
+          seen.add(u.value);
+          result.push({
+            value: u.value,
+            label: `${u.value} (1 ${u.value} = ${yieldVal}${normYield})`,
+          });
+        }
+      }
+      return result;
+    }
+
+    // Se o produto já está em massa/volume (ex: g ou kg) e tem rendimento de lote (ex: 1600g),
+    // oferecemos as unidades de massa/volume e também 'un' (batelada/receita)
+    for (const u of baseUnits) {
+      if (!seen.has(u.value)) {
+        seen.add(u.value);
+        result.push(u);
+      }
+    }
+    for (const u of yieldUnits) {
+      if (!seen.has(u.value)) {
+        seen.add(u.value);
+        result.push(u);
+      }
+    }
+    if (!seen.has('un')) {
+      result.push({
+        value: 'un',
+        label: `un (1 lote/receita = ${yieldVal}${normYield})`,
+      });
+    }
+    return result;
+  }
+
+  return baseUnits;
+}
+
+/**
+ * Converte uma quantidade expressa em `fromUnit` para a unidade de estoque (`product.unit`) do produto,
+ * utilizando `recipeYield` e `recipeYieldUnit` quando necessário (ex: 60g de uma massa de 1600g -> 0.0375 un).
+ */
+export function convertProductQuantity(
+  quantity: number,
+  fromUnit: string,
+  product: UnitConvertibleProduct
+): number {
+  const stockUnit = normalizeUnit(product.unit);
+  const normFrom = normalizeUnit(fromUnit || stockUnit);
+
+  if (areUnitsCompatible(normFrom, stockUnit)) {
+    return convertQuantity(quantity, normFrom, stockUnit);
+  }
+
+  const yieldVal = Number(product.recipeYield || 0);
+  if (yieldVal > 0 && product.recipeYieldUnit) {
+    const normYield = normalizeUnit(product.recipeYieldUnit);
+
+    // Ex: Produto em 'un' (1 massa = 1600g) e ingrediente usado em 'g' (60g) -> 60 / 1600 = 0.0375 un
+    if (areUnitsCompatible(normFrom, normYield)) {
+      const qtyInYieldUnit = convertQuantity(quantity, normFrom, normYield);
+      return Number((qtyInYieldUnit / yieldVal).toFixed(6));
+    }
+
+    // Ex: Produto em 'g' ou 'kg' com rendimento de 1600g, e usado como '1 un' (1 lote) -> 1600g
+    if (normFrom === 'un' && areUnitsCompatible(normYield, stockUnit)) {
+      return convertQuantity(quantity * yieldVal, normYield, stockUnit);
+    }
+  }
+
+  return convertQuantity(quantity, normFrom, stockUnit);
+}
+
+/**
+ * Retorna quantas unidades de estoque (`parentProduct.unit`) são geradas por 1 execução da receita do produto pai.
+ * - Se o produto pai está em 'un' (ex: 1 Massa = 1600g), 1 receita gera 1 'un' (fator = 1), pois a conversão de 1600g já ocorre ao consumir a massa em gramas.
+ * - Se o produto pai está em 'g' ou 'kg' e tem rendimento configurado (ex: 1600g), 1 receita gera 1600g (ou 1.6kg).
+ */
+export function getParentRecipeBatchFactor(parentProduct?: UnitConvertibleProduct | null): number {
+  if (!parentProduct) return 1;
+  const yieldVal = Number(parentProduct.recipeYield || 0);
+  if (yieldVal > 0 && parentProduct.recipeYieldUnit) {
+    const stockUnit = normalizeUnit(parentProduct.unit);
+    const yieldUnit = normalizeUnit(parentProduct.recipeYieldUnit);
+    if (areUnitsCompatible(yieldUnit, stockUnit)) {
+      const converted = convertQuantity(yieldVal, yieldUnit, stockUnit);
+      return converted > 0 ? converted : 1;
+    }
+  }
+  return 1;
+}
+
+/**
+ * Retorna um passo de incremento amigável para botões +/- de acordo com a unidade selecionada.
+ */
+export function getRecommendedStepForUnit(unit?: string | null): number {
+  const norm = normalizeUnit(unit);
+  if (norm === 'g' || norm === 'ml') return 10;
+  if (norm === 'mg') return 50;
+  if (norm === 'kg' || norm === 'L') return 0.1;
+  return 1;
+}
+
+/**
+ * Converte uma quantidade entre quaisquer duas unidades compatíveis para um determinado produto.
+ * Suporta conversões entre contagem (ex: 'un') e massa/volume baseadas no rendimento da receita (ex: 1 un <-> 1600 g),
+ * bem como conversões diretas de escala (ex: kg <-> g, L <-> ml).
+ */
+export function convertQuantityBetweenUnits(
+  quantity: number,
+  fromUnit: string,
+  toUnit: string,
+  product: UnitConvertibleProduct
+): number {
+  const normFrom = normalizeUnit(fromUnit);
+  const normTo = normalizeUnit(toUnit);
+
+  if (normFrom === normTo) {
+    return quantity;
+  }
+
+  // Se ambas as unidades forem diretamente compatíveis (ex: kg -> g ou L -> ml)
+  if (areUnitsCompatible(normFrom, normTo)) {
+    return convertQuantity(quantity, normFrom, normTo);
+  }
+
+  // Primeiro converte para a unidade base de estoque do produto
+  const qtyInStockUnit = convertProductQuantity(quantity, normFrom, product);
+  const stockUnit = normalizeUnit(product.unit);
+
+  if (normTo === stockUnit) {
+    return Number(qtyInStockUnit.toFixed(6));
+  }
+
+  // Se a unidade de destino for diretamente compatível com a unidade de estoque
+  if (areUnitsCompatible(stockUnit, normTo)) {
+    return convertQuantity(qtyInStockUnit, stockUnit, normTo);
+  }
+
+  // Se o produto possui rendimento de receita (ex: 1 un = 1600g)
+  const yieldVal = Number(product.recipeYield || 0);
+  if (yieldVal > 0 && product.recipeYieldUnit) {
+    const normYield = normalizeUnit(product.recipeYieldUnit);
+
+    // Se a unidade de estoque for contagem ('un') e o destino for compatível com o rendimento (ex: 'g' ou 'kg')
+    const stockDim = getUnitDimension(stockUnit);
+    if ((stockDim === 'count' || stockDim === 'custom') && areUnitsCompatible(normYield, normTo)) {
+      const inYieldUnit = qtyInStockUnit * yieldVal;
+      return convertQuantity(inYieldUnit, normYield, normTo);
+    }
+
+    // Se a unidade de estoque for massa/volume (ex: 'g') e o destino for 'un' (lote/receita)
+    if (normTo === 'un' && areUnitsCompatible(stockUnit, normYield)) {
+      const inYieldUnit = convertQuantity(qtyInStockUnit, stockUnit, normYield);
+      return Number((inYieldUnit / yieldVal).toFixed(6));
+    }
+  }
+
+  throw new Error(
+    `Incompatibilidade de unidades: Não é possível converter '${fromUnit}' para '${toUnit}' para o produto especificado.`
+  );
+}
+
+/**
+ * Formata o rótulo semântico do badge de rendimento de um produto.
+ * - Se a unidade de estoque e a unidade de rendimento são compatíveis (ex: g/kg com 1600g, ou un com 20un): "1 receita = 1600g" / "1 receita = 20un".
+ * - Se o produto está em contagem (ex: un) e o rendimento em peso/volume (ex: 1600g): "1 un = 1600g".
+ */
+export function formatProductYieldBadge(product?: UnitConvertibleProduct | null): string | null {
+  if (!product) return null;
+  const yieldVal = Number(product.recipeYield || 0);
+  if (yieldVal <= 0 || !product.recipeYieldUnit) return null;
+
+  const stockUnit = normalizeUnit(product.unit);
+  const yieldUnit = normalizeUnit(product.recipeYieldUnit);
+
+  if (areUnitsCompatible(stockUnit, yieldUnit)) {
+    return `1 receita = ${yieldVal}${yieldUnit}`;
+  }
+
+  return `1 ${stockUnit} = ${yieldVal}${yieldUnit}`;
+}
+
+/**
+ * Calcula e formata a equivalência do saldo em estoque com base no rendimento da receita.
+ * Corrige casos de unidades de mesma dimensão mas escala diferente (ex: estoque em kg, rendimento em g)
+ * e receitas cujo rendimento é em unidades (ex: 1 receita = 20 un).
+ */
+export function formatStockYieldEquivalence(
+  stockQty: number,
+  product?: UnitConvertibleProduct | null
+): string | null {
+  if (!product) return null;
+  const yieldVal = Number(product.recipeYield || 0);
+  if (yieldVal <= 0 || !product.recipeYieldUnit) return null;
+
+  const stockUnit = normalizeUnit(product.unit);
+  const yieldUnit = normalizeUnit(product.recipeYieldUnit);
+
+  if (areUnitsCompatible(stockUnit, yieldUnit)) {
+    const qtyInYieldUnit = convertQuantity(Number(stockQty || 0), stockUnit, yieldUnit);
+    const batches = Number((qtyInYieldUnit / yieldVal).toFixed(2));
+    return `~${batches} ${Math.abs(batches) === 1 ? 'receita' : 'receitas'}`;
+  }
+
+  const totalYield = Number((Number(stockQty || 0) * yieldVal).toFixed(1));
+  return `~${totalYield} ${yieldUnit}`;
+}
+
+export interface CostableRecipeItem {
+  childId?: string;
+  quantity: number | string | { toString(): string };
+  unit?: string | null;
+  child?: CostableProduct | null;
+}
+
+export interface CostableProduct extends UnitConvertibleProduct {
+  id: string;
+  price: number | string | { toString(): string };
+  recipeItems?: CostableRecipeItem[];
+}
+
+export interface BomCostResult {
+  unitCost: number;
+  batchCost: number;
+  batchFactor: number;
+  usedRecipe: boolean;
+  hasZeroPriceIngredients: boolean;
+}
+
+/**
+ * Calcula recursivamente o custo de produção (CMV) de um produto a partir da sua Ficha Técnica (BOM),
+ * descendo sub-receitas (ex: Cookie -> Massa -> Farinha/Manteiga) com proteção contra ciclos.
+ */
+export function calculateRecursiveBomCost(
+  product: CostableProduct,
+  productsMap?: Map<string, CostableProduct>,
+  visited: Set<string> = new Set()
+): BomCostResult {
+  const batchFactor = getParentRecipeBatchFactor(product);
+  const fallbackPrice = Number(product?.price || 0);
+
+  if (!product || visited.has(product.id)) {
+    return {
+      unitCost: fallbackPrice,
+      batchCost: Number((fallbackPrice * batchFactor).toFixed(4)),
+      batchFactor,
+      usedRecipe: false,
+      hasZeroPriceIngredients: fallbackPrice <= 0,
+    };
+  }
+
+  const resolvedProduct = productsMap?.get(product.id) || product;
+  const recipeItems = resolvedProduct.recipeItems || [];
+
+  if (recipeItems.length === 0) {
+    return {
+      unitCost: fallbackPrice,
+      batchCost: Number((fallbackPrice * batchFactor).toFixed(4)),
+      batchFactor,
+      usedRecipe: false,
+      hasZeroPriceIngredients: fallbackPrice <= 0,
+    };
+  }
+
+  const nextVisited = new Set(visited);
+  nextVisited.add(product.id);
+
+  let batchCost = 0;
+  let hasZeroPriceIngredients = false;
+
+  for (const item of recipeItems) {
+    const resolvedChildId = item.childId || item.child?.id;
+    const child = (resolvedChildId ? productsMap?.get(resolvedChildId) : undefined) || item.child;
+    if (!child) continue;
+
+    const childCostInfo = calculateRecursiveBomCost(child, productsMap, nextVisited);
+    if (childCostInfo.unitCost <= 0 || childCostInfo.hasZeroPriceIngredients) {
+      hasZeroPriceIngredients = true;
+    }
+
+    const rawQty = Number(item.quantity || 0);
+    let childQtyInStockUnit = rawQty;
+    try {
+      childQtyInStockUnit = convertProductQuantity(rawQty, item.unit || child.unit || 'un', child);
+    } catch {
+      childQtyInStockUnit = rawQty;
+    }
+
+    batchCost += childCostInfo.unitCost * childQtyInStockUnit;
+  }
+
+  if (batchCost > 0) {
+    const unitCost = batchCost / (batchFactor > 0 ? batchFactor : 1);
+    return {
+      unitCost: Number(unitCost.toFixed(6)),
+      batchCost: Number(batchCost.toFixed(4)),
+      batchFactor,
+      usedRecipe: true,
+      hasZeroPriceIngredients,
+    };
+  }
+
+  return {
+    unitCost: fallbackPrice,
+    batchCost: Number((fallbackPrice * batchFactor).toFixed(4)),
+    batchFactor,
+    usedRecipe: false,
+    hasZeroPriceIngredients: true,
+  };
+}
+

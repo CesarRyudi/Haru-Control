@@ -44,5 +44,7 @@ Para garantir que a próxima sessão seja eficiente e economize tokens:
 - **Fase atual:** Fase 2 — Expansão Operacional, Automações & Relatórios
 - **Produção / Deploy:** Coolify (Ambientes 100% isolados e validados: `production` para Produção com dados reais e `main` para Desenvolvimento)
 - **Fases Concluídas:** Fase 1 (MVP Operacional Core & Segregação de Ambientes Coolify Prod vs Dev)
-- **Funcionalidades em Foco (Fase 2):** Pix Copia e Cola Dinâmico com gestão de status, Projeção Mensal de Faturamento nos Insights, Sugestão de Fornada Multi-Dias (BOM + Estoque) e Módulo de Descarte de Produtos/Insumos (Ledger `WASTE`).
-- **Infra / Stack Base:** Monorepo Nx (NestJS 10 + Prisma 5 + PostgreSQL 15 + React 18 + Vite 5 + Zustand + Pushover + Playwright E2E + Coolify)
+- **Entregas Concluídas na Fase 2:** Swipe no Kanban, Pedidos Retroativos & Histórico, Playwright E2E (17/17), Pix Copia e Cola EMVCo + QR Code local (`qrcode.react`), ACK interno + Pushover opcional, Projeção Mensal (Run-Rate) em Insights, Sugestão de Fornada Multi-Dias com consolidação de insumos, Módulo de Descarte (`WASTE`), Hierarquia de Subcategorias, Divulgação WhatsApp, BOM completo (peso/rendimento, CMV recursivo, cópia, preview ao vivo e estorno atômico com `batchId`), Design System "Haru Original" e preparação para Antigravity Cloud + `agent-toolkit`.
+- **Próximos Itens em Aberto (Fase 2):** Módulo Seguro de Sincronização Prod ➔ Dev (`db:pull-prod`), Unificação da Seleção de Receitas no carrinho (`OrderForm`) e Busca Textual client-side no catálogo (`OrderForm`).
+- **Contexto Cross-Agent:** Regras em [AGENTS.md](AGENTS.md), setup remoto em [.agents/environment.json](.agents/environment.json) e memória/perfil em `.tk/` (`agent-context`, quando conectado).
+- **Infra / Stack Base:** Monorepo Nx 18 (NestJS 10 + Prisma 5 + PostgreSQL 15 + React 18 + Vite 5 + Zustand + Recharts + `qrcode.react` + `lucide-react` + Pushover + Jest + Playwright E2E + Coolify)

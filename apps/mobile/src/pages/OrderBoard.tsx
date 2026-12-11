@@ -1,4 +1,4 @@
-import { Order, OrderStatus } from "@haru-control/types";
+import { Order, OrderItem, OrderStatus } from "@haru-control/types";
 import { FloatingActionButton, Toast } from "@haru-control/ui";
 import {
   formatCurrency,
@@ -7,8 +7,25 @@ import {
   generatePixPayload,
   formatOrderConfirmationMessage,
 } from "@haru-control/utils";
+import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import {
+  TrendingUp,
+  HelpCircle,
+  Bell,
+  CheckCircle2,
+  Clock,
+  User,
+  MapPin,
+  ArrowLeft,
+  ArrowRight,
+  QrCode,
+  Copy,
+  MessageCircle,
+  X,
+  Plus,
+} from "lucide-react";
 import api from "../services/api";
 import "./OrderBoard.css";
 
@@ -101,8 +118,6 @@ export default function OrderBoard() {
   };
 
   const loadOrders = async (preserveScroll = false) => {
-    console.log("Loading orders...");
-
     // Salvar posição de scroll se necessário
     if (preserveScroll && boardColumnsRef.current) {
       scrollPositionRef.current = boardColumnsRef.current.scrollLeft;
@@ -120,13 +135,11 @@ export default function OrderBoard() {
           excludeStatus: [OrderStatus.COMPLETED, OrderStatus.CANCELLED],
         },
       });
-      console.log("All orders response:", allOrdersRes.data);
 
       // Buscar pedidos concluídos da data selecionada
       const completedRes = await api.get("/orders/completed", {
         params: { date: completedDate },
       });
-      console.log("Completed orders response:", completedRes.data);
 
       // Prevenir duplicatas caso o backend retorne o mesmo pedido
       const ordersMap = new Map();
@@ -135,7 +148,6 @@ export default function OrderBoard() {
       });
 
       const allOrders = Array.from(ordersMap.values());
-      console.log("Combined orders:", allOrders);
       setOrders(allOrders);
     } catch (error) {
       console.error("Erro ao carregar pedidos:", error);
@@ -246,6 +258,13 @@ export default function OrderBoard() {
     return <div className="loading">Carregando...</div>;
   }
 
+  const activeFlowCount =
+    getOrdersByStatus(OrderStatus.DRAFT).length +
+    getOrdersByStatus(OrderStatus.PENDING).length;
+  const unackedCount = getOrdersByStatus(OrderStatus.PENDING).filter(
+    (o) => !o.acknowledgedAt
+  ).length;
+
   return (
     <div
       className="order-board"
@@ -253,50 +272,48 @@ export default function OrderBoard() {
       onTouchEnd={handleTouchEnd}
     >
       <header className="board-header">
-        <h1>Pedidos</h1>
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <div className="board-header-brand">
+          <img
+            src="/icon.png"
+            alt="Haru Cookies"
+            className="haru-mascot-avatar haru-mascot-avatar-md"
+          />
+          <div>
+            <h1>Pedidos</h1>
+            <span className="board-header-subtitle">Operação · Haru Cookies</span>
+          </div>
+        </div>
+        <div className="board-header-actions">
           <button
             className="insights-btn-header"
             onClick={() => navigate("/insights")}
-            style={{
-              background: "#ffffff",
-              border: "1px solid #e2e8f0",
-              borderRadius: "8px",
-              padding: "8px 14px",
-              fontSize: "13px",
-              fontWeight: 600,
-              color: "#4f46e5",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              cursor: "pointer",
-              boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
-            }}
           >
-            <span>📊</span> Insights
+            <TrendingUp size={15} />
+            <span>Insights</span>
           </button>
           <button
             className="help-btn-header"
             onClick={() => navigate("/help")}
-            style={{
-              background: "#ffffff",
-              border: "1px solid #e2e8f0",
-              borderRadius: "8px",
-              padding: "8px 14px",
-              fontSize: "13px",
-              fontWeight: 600,
-              color: "#475569",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              cursor: "pointer",
-              boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
-            }}
           >
-            <span>📖</span> Ajuda
+            <HelpCircle size={15} />
+            <span>Ajuda</span>
           </button>
         </div>
       </header>
+
+      <div className="ops-summary-banner">
+        <span>
+          {activeFlowCount}{" "}
+          {activeFlowCount === 1 ? "pedido em fluxo ativo" : "pedidos em fluxo ativo"}
+        </span>
+        {unackedCount > 0 ? (
+          <span className="ops-summary-pill alert">
+            {unackedCount} {unackedCount === 1 ? "alerta pendente" : "alertas pendentes"}
+          </span>
+        ) : (
+          <span className="ops-summary-pill ok">Todos confirmados</span>
+        )}
+      </div>
       <div className="board-tabs">
         <button
           className={`tab-btn ${activeTab === OrderStatus.DRAFT ? "active" : ""}`}
@@ -339,51 +356,53 @@ export default function OrderBoard() {
       <div className="board-content" ref={boardColumnsRef}>
         {activeTab === OrderStatus.DRAFT && (
           <div className="board-column active-column">
-            <div className="column-header">
-              <div className="column-header-left">
-                {isSelectionMode && getOrdersByStatus(OrderStatus.DRAFT).length > 0 && (
-                  <input
-                    type="checkbox"
-                    checked={isAllSelected}
-                    onChange={toggleSelectAll}
-                    className="column-select-all-checkbox"
-                    title={isAllSelected ? "Desmarcar todos" : "Selecionar todos"}
-                  />
-                )}
-                <h2>Rascunho</h2>
-                <span className="column-count-badge">
-                  ({getOrdersByStatus(OrderStatus.DRAFT).length})
-                </span>
-              </div>
-              {selectedOrderIds.size > 0 && (
-                <div className="column-header-batch-actions">
-                  <button
-                    type="button"
-                    className="btn-header-batch btn-header-pending"
-                    onClick={() => handleBatchStatusChange(OrderStatus.PENDING)}
-                    title="Mover selecionados para Em Preparo"
-                  >
-                    Em Preparo ({selectedOrderIds.size})
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-header-batch btn-header-complete"
-                    onClick={() => handleBatchStatusChange(OrderStatus.COMPLETED)}
-                    title="Mover selecionados para Concluído"
-                  >
-                    Concluir ({selectedOrderIds.size})
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-header-batch-cancel"
-                    onClick={handleExitSelectionMode}
-                    title="Cancelar seleção"
-                  >
-                    ✕
-                  </button>
+            {isSelectionMode && (
+              <div className="column-header">
+                <div className="column-header-left">
+                  {getOrdersByStatus(OrderStatus.DRAFT).length > 0 && (
+                    <input
+                      type="checkbox"
+                      checked={isAllSelected}
+                      onChange={toggleSelectAll}
+                      className="column-select-all-checkbox"
+                      title={isAllSelected ? "Desmarcar todos" : "Selecionar todos"}
+                    />
+                  )}
+                  <h2>Rascunho</h2>
+                  <span className="column-count-badge">
+                    ({getOrdersByStatus(OrderStatus.DRAFT).length})
+                  </span>
                 </div>
-              )}
-            </div>
+                {selectedOrderIds.size > 0 && (
+                  <div className="column-header-batch-actions">
+                    <button
+                      type="button"
+                      className="btn-header-batch btn-header-pending"
+                      onClick={() => handleBatchStatusChange(OrderStatus.PENDING)}
+                      title="Mover selecionados para Em Preparo"
+                    >
+                      Em Preparo ({selectedOrderIds.size})
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-header-batch btn-header-complete"
+                      onClick={() => handleBatchStatusChange(OrderStatus.COMPLETED)}
+                      title="Mover selecionados para Concluído"
+                    >
+                      Concluir ({selectedOrderIds.size})
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-header-batch-cancel"
+                      onClick={handleExitSelectionMode}
+                      title="Cancelar seleção"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="orders-list">
               {getOrdersByStatus(OrderStatus.DRAFT).length === 0 ? (
                 <p className="empty-state">Nenhum pedido rascunho</p>
@@ -408,51 +427,53 @@ export default function OrderBoard() {
 
         {activeTab === OrderStatus.PENDING && (
           <div className="board-column active-column">
-            <div className="column-header">
-              <div className="column-header-left">
-                {isSelectionMode && getOrdersByStatus(OrderStatus.PENDING).length > 0 && (
-                  <input
-                    type="checkbox"
-                    checked={isAllSelected}
-                    onChange={toggleSelectAll}
-                    className="column-select-all-checkbox"
-                    title={isAllSelected ? "Desmarcar todos" : "Selecionar todos"}
-                  />
-                )}
-                <h2>Em Preparo</h2>
-                <span className="column-count-badge">
-                  ({getOrdersByStatus(OrderStatus.PENDING).length})
-                </span>
-              </div>
-              {selectedOrderIds.size > 0 && (
-                <div className="column-header-batch-actions">
-                  <button
-                    type="button"
-                    className="btn-header-batch btn-header-draft"
-                    onClick={() => handleBatchStatusChange(OrderStatus.DRAFT)}
-                    title="Mover selecionados para Rascunho"
-                  >
-                    Rascunho ({selectedOrderIds.size})
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-header-batch btn-header-complete"
-                    onClick={() => handleBatchStatusChange(OrderStatus.COMPLETED)}
-                    title="Mover selecionados para Concluído"
-                  >
-                    Concluir ({selectedOrderIds.size})
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-header-batch-cancel"
-                    onClick={handleExitSelectionMode}
-                    title="Cancelar seleção"
-                  >
-                    ✕
-                  </button>
+            {isSelectionMode && (
+              <div className="column-header">
+                <div className="column-header-left">
+                  {getOrdersByStatus(OrderStatus.PENDING).length > 0 && (
+                    <input
+                      type="checkbox"
+                      checked={isAllSelected}
+                      onChange={toggleSelectAll}
+                      className="column-select-all-checkbox"
+                      title={isAllSelected ? "Desmarcar todos" : "Selecionar todos"}
+                    />
+                  )}
+                  <h2>Em Preparo</h2>
+                  <span className="column-count-badge">
+                    ({getOrdersByStatus(OrderStatus.PENDING).length})
+                  </span>
                 </div>
-              )}
-            </div>
+                {selectedOrderIds.size > 0 && (
+                  <div className="column-header-batch-actions">
+                    <button
+                      type="button"
+                      className="btn-header-batch btn-header-draft"
+                      onClick={() => handleBatchStatusChange(OrderStatus.DRAFT)}
+                      title="Mover selecionados para Rascunho"
+                    >
+                      Rascunho ({selectedOrderIds.size})
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-header-batch btn-header-complete"
+                      onClick={() => handleBatchStatusChange(OrderStatus.COMPLETED)}
+                      title="Mover selecionados para Concluído"
+                    >
+                      Concluir ({selectedOrderIds.size})
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-header-batch-cancel"
+                      onClick={handleExitSelectionMode}
+                      title="Cancelar seleção"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="orders-list">
               {getOrdersByStatus(OrderStatus.PENDING).length === 0 ? (
                 <p className="empty-state">Nenhum pedido em preparo</p>
@@ -520,7 +541,7 @@ export default function OrderBoard() {
 
       <FloatingActionButton
         onClick={() => navigate("/orders/new")}
-        icon="＋"
+        icon={<Plus size={24} strokeWidth={2.5} />}
       />
     </div>
   );
@@ -528,7 +549,7 @@ export default function OrderBoard() {
 
 
 interface OrderCardProps {
-  order: any;
+  order: Order;
   onStatusChange?: (id: string, status: OrderStatus) => void;
   onAcknowledge?: (id: string) => void;
   onEdit?: () => void;
@@ -613,11 +634,11 @@ function OrderCard({
     }
   };
 
-  const deliveryFee = parseFloat(order.deliveryFee || 0);
-  const orderTotal = parseFloat(order.totalPrice || 0);
+  const deliveryFee = Number(order.deliveryFee || 0);
+  const orderTotal = Number(order.totalPrice || 0);
   const finalTotal = orderTotal + deliveryFee;
 
-  const pixKey = import.meta.env.VITE_PIX_KEY || "+5511976952264";
+  const pixKey = import.meta.env.VITE_PIX_KEY || "+5511999999999";
   const pixName = import.meta.env.VITE_PIX_NAME || "Haru Cookies";
   const pixCity = import.meta.env.VITE_PIX_CITY || "Sao Paulo";
 
@@ -639,14 +660,14 @@ function OrderCard({
     }
 
     const orderText = formatOrderConfirmationMessage({
-      items: order.items.map((item: any) => ({
+      items: order.items.map((item: OrderItem) => ({
         quantity: item.quantity,
         productName: item.product?.name || "Produto",
         unitPrice: item.unitPrice,
       })),
       orderTotal,
       deliveryFee,
-      address: order.address,
+      address: order.address || undefined,
     });
 
     // Tentar usar a API moderna do clipboard
@@ -738,7 +759,7 @@ function OrderCard({
     }
   };
 
-  const formatAckTime = (date: any) => {
+  const formatAckTime = (date: Date | string | null | undefined) => {
     if (!date) return "";
     try {
       const d = new Date(date);
@@ -749,12 +770,16 @@ function OrderCard({
   };
 
   const totalWithDelivery =
-    parseFloat(order.totalPrice) + parseFloat(order.deliveryFee || 0);
+    Number(order.totalPrice) + Number(order.deliveryFee || 0);
+
+  const isIfood = (order.address || "").toLowerCase().includes("ifood");
+  const isUnackedPending =
+    order.status === OrderStatus.PENDING && !order.acknowledgedAt;
 
   return (
     <>
       <div
-        className={`order-card ${isSelected ? "selected" : ""}`}
+        className={`order-card ${isSelected ? "selected" : ""} ${isUnackedPending ? "order-card-unacked" : ""}`}
         onClick={handleCardClick}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -779,9 +804,10 @@ function OrderCard({
               </div>
             )}
             <span className="order-id">#{order.id.slice(0, 8)}</span>
-            <span className={`status-badge status-${order.status.toLowerCase()}`}>
-
-              {getStatusLabel()}
+            <span
+              className={`channel-badge ${isIfood ? "channel-ifood" : "channel-condo"}`}
+            >
+              {isIfood ? "iFood" : "Condomínio"}
             </span>
             {order.status === OrderStatus.PENDING && (
               order.acknowledgedAt ? (
@@ -789,7 +815,7 @@ function OrderCard({
                   className="ack-badge ack-confirmed"
                   title={`Confirmado às ${formatAckTime(order.acknowledgedAt)}`}
                 >
-                  ✅ Confirmado {formatAckTime(order.acknowledgedAt)}
+                  <CheckCircle2 size={12} /> Confirmado {formatAckTime(order.acknowledgedAt)}
                 </span>
               ) : (
                 <button
@@ -801,7 +827,15 @@ function OrderCard({
                     onAcknowledge?.(order.id);
                   }}
                 >
-                  {order.pushoverReceipt ? "🔔 Pendente" : "⏱️ Confirmar"}
+                  {order.pushoverReceipt ? (
+                    <>
+                      <Bell size={12} /> Pendente
+                    </>
+                  ) : (
+                    <>
+                      <Clock size={12} /> Confirmar
+                    </>
+                  )}
                 </button>
               )
             )}
@@ -809,24 +843,32 @@ function OrderCard({
           <span className="order-time">{formatDate(order.createdAt)}</span>
         </div>
 
-        {order.address && (
-          <div className="order-address-text">{order.address}</div>
-        )}
-
-        {order.customer?.name && (
-          <div className="order-customer-name">
-            👤 {order.customer.name}
+        <div className="order-main-row">
+          <div className="order-main-left">
+            {order.address && (
+              <div className="order-address-text">{order.address}</div>
+            )}
+            {order.customer?.name && (
+              <div className="order-customer-name">
+                <User size={13} /> {order.customer.name}
+              </div>
+            )}
           </div>
-        )}
-
-        <div className="order-total">{formatCurrency(totalWithDelivery)}</div>
+          <div className="order-total">{formatCurrency(totalWithDelivery)}</div>
+        </div>
 
         {order.items && (
           <div className="order-items-container">
             <div className="order-items">
-              {order.items.slice(0, 6).map((item: any) => (
+              {order.items.slice(0, 6).map((item: OrderItem) => (
                 <div key={item.id} className="order-item">
-                  {item.quantity}x {item.product.name}
+                  <span>
+                    <span className="order-item-qty">{item.quantity}x</span>
+                    {item.product?.name || "Item"}
+                  </span>
+                  <span className="order-item-sub">
+                    {formatCurrency(Number(item.unitPrice) * Number(item.quantity))}
+                  </span>
                 </div>
               ))}
               {order.items.length > 6 && (
@@ -848,7 +890,7 @@ function OrderCard({
                 }}
                 className="btn-back-phase"
               >
-                Voltar
+                <ArrowLeft size={14} /> Voltar
               </button>
             )}
 
@@ -858,9 +900,10 @@ function OrderCard({
                   e.stopPropagation();
                   onStatusChange(order.id, nextStatus);
                 }}
-                className="btn-advance"
+                className={`btn-advance ${nextStatus === OrderStatus.COMPLETED ? "btn-complete-phase" : ""}`}
               >
                 {nextStatus === OrderStatus.COMPLETED ? "Concluir" : "Avançar"}
+                <ArrowRight size={15} />
               </button>
             )}
           </div>
@@ -875,17 +918,17 @@ function OrderCard({
                 <h3>Pedido #{order.id.slice(0, 8)}</h3>
                 {order.customer?.name && (
                   <div className="order-modal-customer">
-                    👤 {order.customer.name}
+                    <User size={13} /> {order.customer.name}
                   </div>
                 )}
                 {order.address && (
                   <div className="order-modal-address">
-                    📍 {order.address}
+                    <MapPin size={13} /> {order.address}
                   </div>
                 )}
                 {order.acknowledgedAt && (
-                  <div style={{ fontSize: "13px", color: "#059669", marginTop: "4px", fontWeight: 600 }}>
-                    ✅ Confirmado às {formatAckTime(order.acknowledgedAt)}
+                  <div className="order-modal-ack">
+                    <CheckCircle2 size={13} /> Confirmado às {formatAckTime(order.acknowledgedAt)}
                   </div>
                 )}
               </div>
@@ -895,17 +938,18 @@ function OrderCard({
                   setIsPixExpanded(false);
                 }}
                 className="btn-close-modal"
+                aria-label="Fechar"
               >
-                ✕
+                <X size={16} />
               </button>
             </div>
             <div className="order-modal-items">
-              {order.items?.map((item: any) => (
+              {order.items?.map((item: OrderItem) => (
                 <div key={item.id} className="order-modal-item">
                   <span className="item-qty">{item.quantity}x</span>
-                  <span className="item-name">{item.product.name}</span>
+                  <span className="item-name">{item.product?.name || "Item"}</span>
                   <span className="item-price">
-                    {formatCurrency(item.unitPrice * item.quantity)}
+                    {formatCurrency(Number(item.unitPrice) * Number(item.quantity))}
                   </span>
                 </div>
               ))}
@@ -935,7 +979,7 @@ function OrderCard({
                 >
                   <div className="pix-section-title-wrap">
                     <span className="pix-section-title">
-                      🔑 Pix Copia e Cola ({formatCurrency(totalWithDelivery)})
+                      <QrCode size={15} /> Pix Copia e Cola ({formatCurrency(totalWithDelivery)})
                     </span>
                     <span className="pix-toggle-indicator">
                       {isPixExpanded ? "▲ Fechar QR" : "▼ QR Code"}
@@ -949,7 +993,7 @@ function OrderCard({
                     }}
                     className="btn-pix-modal-copy"
                   >
-                    📋 Copiar Código
+                    <Copy size={13} /> Copiar Código
                   </button>
                 </div>
                 {isPixExpanded && (
@@ -958,9 +1002,10 @@ function OrderCard({
                       <code>{pixCode}</code>
                     </div>
                     <div className="pix-qr-container">
-                      <img
-                        src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(pixCode)}`}
-                        alt="QR Code Pix"
+                      <QRCodeSVG
+                        value={pixCode}
+                        size={140}
+                        level="M"
                         className="pix-qr-image"
                       />
                       <span className="pix-qr-caption">
@@ -982,35 +1027,21 @@ function OrderCard({
                 }}
                 className="btn-modal-copy-confirmation"
               >
-                💬 Copiar Mensagem de Confirmação
+                <MessageCircle size={16} /> Copiar Mensagem de Confirmação
               </button>
             </div>
 
             {!readonly && (
-              <div className="order-modal-actions" style={{ display: "flex", gap: "8px", marginTop: "16px" }}>
+              <div className="order-modal-actions">
                 {order.status === OrderStatus.PENDING && !order.acknowledgedAt && onAcknowledge && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       onAcknowledge(order.id);
                     }}
-                    style={{
-                      flex: 1,
-                      padding: "10px",
-                      background: "#10b981",
-                      color: "#fff",
-                      border: "none",
-                      borderRadius: "8px",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: "6px",
-                      fontSize: "14px",
-                    }}
+                    className="btn-ack-modal"
                   >
-                    <span>✅</span> Confirmar Pedido
+                    <CheckCircle2 size={15} /> Confirmar Pedido
                   </button>
                 )}
                 {onEdit && (
@@ -1020,7 +1051,6 @@ function OrderCard({
                       onEdit();
                     }}
                     className="btn-edit-modal"
-                    style={{ flex: 1 }}
                   >
                     Editar Pedido
                   </button>

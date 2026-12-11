@@ -330,4 +330,71 @@ describe("BakingSuggestionService", () => {
     expect(item.totalDemand).toBe(5); // 4.4 arredondado para cima é 5
     expect(item.suggestedBake).toBe(4); // 5 - 1 = 4
   });
+
+  it("deve consolidar a demanda de insumos compartilhados entre múltiplos cookies da mesma fornada", async () => {
+    const startDate = "2026-09-28";
+    const targetDate = "2026-09-28";
+
+    mockPrisma.order.findFirst.mockResolvedValue({
+      createdAt: new Date("2026-09-21T00:00:00.000Z"),
+    });
+
+    // Ambos venderam 18 cookies -> com +10% = 20 cookies cada!
+    mockPrisma.order.findMany.mockResolvedValue([
+      {
+        id: "w1",
+        status: OrderStatus.COMPLETED,
+        createdAt: new Date("2026-09-21T15:00:00.000Z"),
+        items: [
+          { productId: "cookie-a", quantity: 18 },
+          { productId: "cookie-b", quantity: 18 },
+        ],
+      },
+    ]);
+
+    const massaTradicional = {
+      id: "massa-1",
+      name: "Massa Tradicional",
+      unit: "un",
+      recipeYield: 1600,
+      recipeYieldUnit: "g",
+    };
+
+    // Cada cookie usa 60g de Massa (20 * 60g = 1200g = 0.75 un cada; juntos = 1.5 un!)
+    mockPrisma.product.findMany.mockResolvedValue([
+      {
+        id: "cookie-a",
+        name: "Cookie A",
+        isSellable: true,
+        unit: "un",
+        createdAt: new Date("2026-09-20T00:00:00.000Z"),
+        recipeItems: [{ childId: "massa-1", quantity: 60, unit: "g", child: massaTradicional }],
+      },
+      {
+        id: "cookie-b",
+        name: "Cookie B",
+        isSellable: true,
+        unit: "un",
+        createdAt: new Date("2026-09-20T00:00:00.000Z"),
+        recipeItems: [{ childId: "massa-1", quantity: 60, unit: "g", child: massaTradicional }],
+      },
+    ]);
+
+    // Estoque de Massa: 1.0 un (suficiente para qualquer 1 cookie isolado, mas FALTA 0.5 un no total!)
+    mockPrisma.ledgerEntry.groupBy.mockResolvedValue([
+      { productId: "massa-1", _sum: { quantity: 1 } },
+    ]);
+
+    const result = await service.getBakingSuggestion(startDate, targetDate, 0.1);
+
+    expect(result.consolidatedIngredients).toHaveLength(1);
+    const consolidated = result.consolidatedIngredients![0];
+    expect(consolidated.productId).toBe("massa-1");
+    expect(consolidated.required).toBe(1.5);
+    expect(consolidated.available).toBe(1);
+    expect(consolidated.missing).toBe(0.5);
+    expect(consolidated.batchesNeeded).toBe(1.5);
+    expect(consolidated.batchesMissing).toBe(0.5);
+    expect(consolidated.usedByProducts).toHaveLength(2);
+  });
 });

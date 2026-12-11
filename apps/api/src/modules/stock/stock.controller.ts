@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { WasteReason } from "@prisma/client";
 import { Type } from "class-transformer";
 import { IsArray, IsEnum, IsNumber, IsOptional, IsString, ValidateNested } from "class-validator";
@@ -12,6 +12,10 @@ export class StockInDto {
   @IsNumber()
   @Type(() => Number)
   quantity: number;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }
 
 export class StockInBatchItemDto {
@@ -91,14 +95,12 @@ export class StockController {
 
   @Post("in")
   async stockIn(@Body() dto: StockInDto) {
-    await this.stockService.addStock(dto.productId, dto.quantity);
-    return { success: true };
+    return this.stockService.addStock(dto.productId, dto.quantity, dto.notes);
   }
 
   @Post("in/batch")
   async stockInBatch(@Body() dto: StockInBatchDto) {
-    await this.stockService.addStockBatch(dto.items, dto.notes);
-    return { success: true };
+    return this.stockService.addStockBatch(dto.items, dto.notes);
   }
 
   @Get("baking-suggestion")
@@ -163,6 +165,22 @@ export class StockController {
   @Get("snapshot")
   async getSnapshot() {
     return this.stockService.getStockSnapshot();
+  }
+
+  @Get("history")
+  async getHistory(
+    @Query("productId") productId?: string,
+    @Query("limit") limit?: string
+  ) {
+    return this.stockService.getLedgerHistory(
+      productId,
+      limit ? Number(limit) : 40
+    );
+  }
+
+  @Post("ledger/:id/reverse")
+  async reverseLedgerEntry(@Param("id") id: string) {
+    return this.stockService.reverseLedgerEntry(id);
   }
 }
 

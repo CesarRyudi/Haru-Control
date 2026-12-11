@@ -1,4 +1,11 @@
 import { useNavigate, useLocation } from "react-router-dom";
+import {
+  ClipboardList,
+  Users,
+  Cookie,
+  Package,
+  History,
+} from "lucide-react";
 import "./BottomNavigation.css";
 
 export default function BottomNavigation() {
@@ -6,13 +13,12 @@ export default function BottomNavigation() {
   const location = useLocation();
 
   const navItems = [
-    { path: "/", icon: "📋", label: "Início" },
-    { path: "/customers", icon: "👥", label: "Clientes" },
-    { path: "/products", icon: "📦", label: "Produtos" },
-    { path: "/stock", icon: "📊", label: "Estoque" },
-    { path: "/orders/history", icon: "📜", label: "Histórico" },
+    { path: "/", Icon: ClipboardList, label: "Início" },
+    { path: "/customers", Icon: Users, label: "Clientes" },
+    { path: "/products", Icon: Cookie, label: "Produtos" },
+    { path: "/stock", Icon: Package, label: "Estoque" },
+    { path: "/orders/history", Icon: History, label: "Histórico" },
   ];
-
 
   return (
     <nav className="bottom-nav">
@@ -21,13 +27,16 @@ export default function BottomNavigation() {
           item.path === "/"
             ? location.pathname === "/"
             : location.pathname.startsWith(item.path);
+        const IconComponent = item.Icon;
         return (
           <button
             key={item.path}
             className={`bottom-nav-item ${isActive ? "active" : ""}`}
             onClick={() => navigate(item.path)}
           >
-            <span className="nav-icon">{item.icon}</span>
+            <span className="nav-icon">
+              <IconComponent size={20} strokeWidth={isActive ? 2.2 : 1.85} />
+            </span>
             <span className="nav-label">{item.label}</span>
           </button>
         );
