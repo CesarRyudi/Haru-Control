@@ -1014,8 +1014,8 @@
     - `Massas Base`: 6 massas em lote de batedeira (`1 receita = 1600g` em `g`: Tradicional Baunilha, Cacau 100%, Cacau Black, Red Velvet, Canela/Churros e Cenoura).
     - `Massas Boleadas Congeladas`: 10 sabores porcionados e recheados no freezer (`Boleadas Clássicas`, `Boleadas Especiais & Recheadas`, `Boleadas Sazonais`).
     - `Cookies` (10 sabores vendáveis prontos com finalizações pós-forno) e `Bebidas Refrescantes & Chocolates` (8 bebidas sem café/álcool, 4 com receita).
-  - **2. BOM Multi-Nível (36 receitas, 138 vínculos) & CMV Recursivo Validado:**
-    - Integração direta com `libs/utils/src/lib/unit-conversion.ts` (`convertProductQuantity`, `getParentRecipeBatchFactor`, `calculateRecursiveBomCost`), garantindo conversão exata e CMV recursivo real nos 4 níveis (margens entre 65% e 81%).
+  - **2. BOM Multi-Nível (36 receitas, 138 vínculos) & CMV Recursivo Validado (100% Autocontido):**
+    - Helpers puros autocontidos (`convertProductQuantity`, `getParentRecipeBatchFactor`, `calculateRecursiveBomCost`) espelhando `libs/utils/src/lib/unit-conversion.ts`, garantindo conversão exata, CMV recursivo real nos 4 níveis (margens entre 65% e 81%) e execução direta dentro do container Docker de Dev no Coolify (`npm run seed`, sem depender de `libs/` ou `tsconfig.json`).
   - **3. Ledger Contábil Coerente & Calibrado com `batchId`, `WASTE` e `completedAt`:**
     - PRNG determinístico (Mulberry32) para reprodutibilidade total em dev e tipagem TypeScript estrita (zero `any` / zero warnings ESLint).
     - Produção em ondas sincronizada com 147 pedidos históricos concluídos (30 dias, com `completedAt`), gerando 1.748 lançamentos com `batchId` vinculando `MANUFACTURING_PRODUCTION` e `MANUFACTURING_CONSUMPTION` (compatível com o estorno atômico em `/stock`).
@@ -1023,7 +1023,7 @@
     - Calibração realista do saldo final de hoje: 0–6 cookies prontos no balcão (2 sabores zerados para testar `BroadcastMenuModal` e `BakingSuggestionModal`), 4–26 massas boleadas congeladas no freezer (`Pistache Supremo` com 4 un para disparar alerta de falta), massas/recheios em estoque e 1 insumo crítico (`Pasta Pura de Pistache` em `0.15 kg`).
     - 25 clientes fictícios sanitizados (sem PII real) e 11 pedidos ativos no Kanban (4 `PENDING`, 3 `READY`, 2 `DRAFT`, 2 `CANCELLED`).
 - **Validação & Testes:**
-  - Execução validada contra PostgreSQL 15 local via `npm run prisma:seed` e `npm run seed` (ambos com saída idêntica e 0 saldos negativos indesejados entre os 73 produtos).
+  - Execução validada contra PostgreSQL 15 local via `npm run prisma:seed`, `npm run seed` e em diretório isolado espelhando o container `Dockerfile.api` do Coolify (sem `libs/` e sem `tsconfig.json`).
   - `npm run lint`: 0 erros (0 warnings no `seed.ts`).
   - `npm test` (Jest): 6/6 suítes, 52/52 testes aprovados.
   - `npm run build`: compilação completa de `api` e `mobile` com sucesso.

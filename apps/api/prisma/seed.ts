@@ -7,14 +7,121 @@ import {
   Customer,
 } from '@prisma/client';
 import { randomUUID } from 'crypto';
-import {
-  calculateRecursiveBomCost,
-  convertProductQuantity,
-  CostableProduct,
-  getParentRecipeBatchFactor,
-} from '../../../libs/utils/src/lib/unit-conversion';
 
 const prisma = new PrismaClient();
+
+// Helpers autocontidos de conversão de unidades e CMV recursivo
+// (espelham libs/utils/src/lib/unit-conversion.ts para que o seed rode
+// diretamente no container Docker de Dev no Coolify, que copia apenas apps/api/prisma).
+const MASS_FACTORS: Record<string, number> = { mg: 0.001, g: 1, kg: 1000, ton: 1000000 };
+const VOLUME_FACTORS: Record<string, number> = { ml: 1, cl: 10, dl: 100, l: 1000 };
+
+interface UnitConvertibleProduct {
+  unit?: string | null;
+  recipeYield?: number | string | { toString(): string } | null;
+  recipeYieldUnit?: string | null;
+}
+
+interface CostableProduct extends UnitConvertibleProduct {
+  id: string;
+  price: number;
+  recipeItems: Array<{ childId: string; quantity: number; unit: string }>;
+}
+
+function normalizeUnit(unit?: string | null): string {
+  const raw = (unit || 'un').trim().toLowerCase();
+  if (raw === 'l') return 'l';
+  if (raw === 'und' || raw === 'unidade' || raw === 'unidades') return 'un';
+  return raw;
+}
+
+function areUnitsCompatible(a?: string | null, b?: string | null): boolean {
+  const na = normalizeUnit(a);
+  const nb = normalizeUnit(b);
+  if (na === nb) return true;
+  if (na in MASS_FACTORS && nb in MASS_FACTORS) return true;
+  if (na in VOLUME_FACTORS && nb in VOLUME_FACTORS) return true;
+  return false;
+}
+
+function convertQuantity(quantity: number, fromUnit: string, toUnit: string): number {
+  const nf = normalizeUnit(fromUnit);
+  const nt = normalizeUnit(toUnit);
+  if (nf === nt) return quantity;
+  if (nf in MASS_FACTORS && nt in MASS_FACTORS) {
+    return Number(((quantity * MASS_FACTORS[nf]) / MASS_FACTORS[nt]).toFixed(6));
+  }
+  if (nf in VOLUME_FACTORS && nt in VOLUME_FACTORS) {
+    return Number(((quantity * VOLUME_FACTORS[nf]) / VOLUME_FACTORS[nt]).toFixed(6));
+  }
+  throw new Error(`Unidades incompatíveis no seed: '${fromUnit}' -> '${toUnit}'`);
+}
+
+function convertProductQuantity(
+  quantity: number,
+  fromUnit: string,
+  product: UnitConvertibleProduct
+): number {
+  const stockUnit = normalizeUnit(product.unit);
+  const normFrom = normalizeUnit(fromUnit || stockUnit);
+  if (areUnitsCompatible(normFrom, stockUnit)) {
+    return convertQuantity(quantity, normFrom, stockUnit);
+  }
+  const yieldVal = Number(product.recipeYield || 0);
+  if (yieldVal > 0 && product.recipeYieldUnit) {
+    const normYield = normalizeUnit(product.recipeYieldUnit);
+    if (areUnitsCompatible(normFrom, normYield)) {
+      return Number((convertQuantity(quantity, normFrom, normYield) / yieldVal).toFixed(6));
+    }
+    if (normFrom === 'un' && areUnitsCompatible(normYield, stockUnit)) {
+      return convertQuantity(quantity * yieldVal, normYield, stockUnit);
+    }
+  }
+  return convertQuantity(quantity, normFrom, stockUnit);
+}
+
+function getParentRecipeBatchFactor(parentProduct?: UnitConvertibleProduct | null): number {
+  if (!parentProduct) return 1;
+  const yieldVal = Number(parentProduct.recipeYield || 0);
+  if (yieldVal > 0 && parentProduct.recipeYieldUnit) {
+    const stockUnit = normalizeUnit(parentProduct.unit);
+    const yieldUnit = normalizeUnit(parentProduct.recipeYieldUnit);
+    if (areUnitsCompatible(yieldUnit, stockUnit)) {
+      const converted = convertQuantity(yieldVal, yieldUnit, stockUnit);
+      return converted > 0 ? converted : 1;
+    }
+  }
+  return 1;
+}
+
+function calculateRecursiveBomCost(
+  product: CostableProduct,
+  productsMap: Map<string, CostableProduct>,
+  visited: Set<string> = new Set()
+): { unitCost: number; batchCost: number } {
+  const batchFactor = getParentRecipeBatchFactor(product);
+  if (visited.has(product.id) || product.recipeItems.length === 0) {
+    return {
+      unitCost: product.price,
+      batchCost: Number((product.price * batchFactor).toFixed(4)),
+    };
+  }
+  const nextVisited = new Set(visited);
+  nextVisited.add(product.id);
+  let batchCost = 0;
+  for (const item of product.recipeItems) {
+    const child = productsMap.get(item.childId);
+    if (!child) continue;
+    const childCost = calculateRecursiveBomCost(child, productsMap, nextVisited);
+    const qtyInStock = convertProductQuantity(item.quantity, item.unit, child);
+    batchCost += childCost.unitCost * qtyInStock;
+  }
+  const unitCost = batchFactor > 0 ? batchCost / batchFactor : batchCost;
+  return {
+    unitCost: Number(unitCost.toFixed(6)),
+    batchCost: Number(batchCost.toFixed(4)),
+  };
+}
 
 /**
  * Gerador pseudo-aleatório determinístico (Mulberry32) para que o seed
