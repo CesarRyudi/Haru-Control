@@ -1,7 +1,11 @@
 import { StrictMode } from 'react';
 import * as ReactDOM from 'react-dom/client';
 import App from './app/App';
+import ErrorBoundary from './components/ErrorBoundary';
+import { installGlobalErrorHandlers } from './services/client-logger';
 import './styles.css';
+
+installGlobalErrorHandlers();
 
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
@@ -9,6 +13,8 @@ const root = ReactDOM.createRoot(
 
 root.render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>
 );

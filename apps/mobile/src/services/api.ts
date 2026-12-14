@@ -1,8 +1,9 @@
 import axios from "axios";
 
-const getBaseUrl = () => {
-  if (import.meta.env.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL;
+export const getApiBaseUrl = (): string => {
+  const configuredUrl = import.meta.env.VITE_API_URL;
+  if (configuredUrl) {
+    return configuredUrl.replace(/\/+$/, "");
   }
   if (typeof window !== "undefined" && window.location.hostname) {
     return `http://${window.location.hostname}:3000`;
@@ -11,7 +12,7 @@ const getBaseUrl = () => {
 };
 
 const api = axios.create({
-  baseURL: getBaseUrl(),
+  baseURL: getApiBaseUrl(),
   headers: {
     "Content-Type": "application/json",
   },

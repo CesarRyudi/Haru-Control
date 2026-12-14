@@ -247,6 +247,17 @@
   - Ajuste do `.gitignore` para versionar `.agents/` (`environment.json` e `skills/`) e `HARU_CONTROL_INDEX.md` (mantendo `.gemini/` ignorado).
   - Atualização de `HARU_CONTROL_INDEX.md`, `docs/PROJECT_CONTEXT.md` e skills (`.agents/skills/haru-control-init`, `.agents/skills/report-bug`) para refletir o estado real da Fase 2 e compatibilidade cloud/cross-agent.
   - Vinculação via `tk-link` ao `agent-context/Haru-Control/` com `repo-profile.md` e `REPO_MEMORY.md` populados.
+- `[x]` **Observabilidade & Logging Estruturado Padronizado (JSON no stdout, Vendor-Agnostic):**
+  - **Backend (`apps/api` — `nestjs-pino` + `pino-http` + `pino` + `pino-pretty`):**
+    - Contrato padronizado em produção (1 JSON por linha no `stdout`): `service` (`SERVICE_NAME`, fallback `haru-control`), `env`, `level` legível em string (`debug`|`info`|`warn`|`error`|`fatal`), `time` ISO-8601, `source` (`backend`|`frontend`), `msg`, campos HTTP (`requestId` com echo/geração UUID em `x-request-id`, `method`, `path`, `statusCode`, `durationMs`), `err` serializado, redaction obrigatório de credenciais/headers sensíveis e exclusão de healthchecks (`/health`, `/healthz`, `/api/health`) no log automático.
+    - Output legível via `pino-pretty` em desenvolvimento (`NODE_ENV !== 'production'`).
+    - Novo filtro global `AllExceptionsFilter` logando exceções 5xx como `error` e 4xx como `warn` com `err`, `requestId` e `statusCode` preservando o formato HTTP de erro do NestJS.
+    - Remoção de `console.log`/`console.error` soltos em `apps/api/src` (`main.ts` e `orders.service.ts`), preservando `prisma/seed.ts`.
+  - **Ingestão de Erros do Cliente (`POST /api/client-logs`) & Frontend (`apps/mobile`):**
+    - Endpoint leve `POST /api/client-logs` com validação estrita de schema (rejeição de campos extras), limite de tamanho de 4 KB no parser e controller, rate limit em memória por IP (30 req/min) e sem confiança em headers/tokens, logando com `source: "frontend"` e `level: "error"`.
+    - Utilitário `reportClientError` (`client-logger-core.ts` / `client-logger.ts`) com ativação via `VITE_CLIENT_LOGS_ENABLED` ou produção, deduplicação e limite de 10 erros/minuto por sessão via `navigator.sendBeacon` com fallback `fetch(..., { keepalive: true })`.
+    - `ErrorBoundary` raiz alinhado ao Design System "Haru Original" + listeners globais `error` (`window.onerror`) e `unhandledrejection` registrados em `apps/mobile/src/main.tsx`.
+  - **Configuração & Deploy:** Variáveis `LOG_LEVEL`, `SERVICE_NAME` e `VITE_CLIENT_LOGS_ENABLED` adicionadas ao `.env.example`, `ARG`/`ENV` no `Dockerfile.mobile` e cobertura de testes Jest (52/52).
 - `[ ]` **Módulo Seguro de Sincronização e Importação de Dados (Produção ➔ Dev):**
   - **Exportação Segura em Produção (`apps/api`):**
     - Endpoint fechado `GET /admin/database/export` protegido por chave secreta dedicada no header (`X-Database-Sync-Key`) com comparação em tempo constante (`crypto.timingSafeEqual`).

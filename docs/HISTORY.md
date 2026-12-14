@@ -968,3 +968,36 @@
     - Preenchidos `agent-context/Haru-Control/repo-profile.md` e `agent-context/Haru-Control/REPO_MEMORY.md` seguindo o Token Diet (`<= 100` linhas).
 - **Validação:** `npm run lint` (0 erros), `npm test` (32/32) e `npm run build` (4/4).
 - **Documentação Atualizada:** [AGENTS.md](AGENTS.md), [HARU_CONTROL_INDEX.md](HARU_CONTROL_INDEX.md), [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md), [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).
+
+---
+
+### [2026-12-11] Observabilidade & Logging Estruturado Padronizado (JSON no stdout, Vendor-Agnostic)
+
+- **Contexto:** Padronização completa de observabilidade e logs estruturados no monorepo Nx (`apps/api` NestJS 10 + `apps/mobile` React 18/Vite 5) sem SDK proprietário de vendor — emitindo estritamente 1 JSON por linha no `stdout` em produção, pronto para Coolify Log Drain / Axiom e portável para VictoriaLogs/Loki.
+- **Implementações Realizadas:**
+  - **1. Dependências compatíveis com NestJS 10 e Node 18 (`package.json`):**
+    - Instalados `nestjs-pino@^4.6.1`, `pino@^9.14.0`, `pino-http@^10.5.0` e `pino-pretty@^13.1.3` (`devDependency`), mantendo total compatibilidade com `Dockerfile.api` (`node:18.20-alpine`).
+  - **2. Contrato de Log JSON & HTTP (`apps/api/src/common/logging/logger.config.ts`, `app.module.ts`, `main.ts`):**
+    - Configurado `LoggerModule.forRoot({ pinoHttp: buildPinoHttpOptions() })`, `bufferLogs: true` no `NestFactory.create` e `app.useLogger(app.get(Logger))`.
+    - Contrato garantido em produção (`NODE_ENV=production`): `service` (`SERVICE_NAME`, fallback `haru-control`), `env`, `level` legível em string (nunca número), `time` ISO-8601 (`pino.stdTimeFunctions.isoTime`), `source` (`backend` por padrão via `mixin`, sobrescrevível para `frontend` sem duplicação de chave), `msg`, campos HTTP (`requestId` lido de `x-request-id` ou gerado como UUID e devolvido no header de resposta, `method`, `path`, `statusCode`, `durationMs`) e `err` serializado (`type`, `message`, `stack`).
+    - Redact obrigatório de `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`, `*.password`, `*.token`, `*.refreshToken`, `*.secret`, `*.apiKey` (e variantes no topo/aninhadas), sem logar `req.body` por padrão.
+    - Rotas de healthcheck (`/health`, `/healthz`, `/api/health`) ignoradas no log automático de requests.
+    - Output legível via `pino-pretty` em desenvolvimento (`NODE_ENV !== 'production'`).
+    - Substituídos `console.log` em `apps/api/src/main.ts` e `console.error` em `apps/api/src/modules/orders/orders.service.ts` pelo logger estruturado (mantendo `apps/api/prisma/seed.ts` intacto).
+  - **3. Filtro Global de Exceções (`apps/api/src/common/filters/all-exceptions.filter.ts`):**
+    - Registrado via `APP_FILTER` no `AppModule`; loga exceções `5xx` como `error` e `4xx` como `warn` com `err`, `requestId`, `method`, `path` e `statusCode`, preservando o formato HTTP de erro padrão do NestJS e evitando vazamento de stack traces em respostas 500.
+    - Adicionado tratamento estruturado para erros de `body-parser` (`413 Payload Too Large` e `400 Invalid JSON`) em `main.ts`.
+  - **4. Ingestão Segura de Erros do Frontend (`apps/api/src/modules/client-logs/*`):**
+    - Criado endpoint `POST /api/client-logs` com parser dedicado limitado a `4kb` (aceitando `application/json` e `text/plain` de `sendBeacon`), validação estrita de schema (rejeição de propriedades extras com `400`), verificação de tamanho de payload (`413`), rate limit em memória por IP (`30 req/min`, `429`) e sem confiar em headers/tokens, logando com `source: "frontend"`, `level: "error"`, `url`, `userAgent`, `message` e `stack`.
+  - **5. Frontend Mobile (`apps/mobile/src/services/client-logger*.ts`, `components/ErrorBoundary.*`, `main.tsx`, `services/api.ts`):**
+    - Criado `reportClientError` com sanitização de query params sensíveis na URL, truncamento abaixo de 4 KB, deduplicação por assinatura e limite de 10 erros/minuto por sessão, enviando via `navigator.sendBeacon` com fallback `fetch(..., { keepalive: true })`.
+    - Ativo quando `VITE_CLIENT_LOGS_ENABLED=true` ou em build de produção (`import.meta.env.PROD`, podendo ser desativado com `false`).
+    - Integrado em `ErrorBoundary` raiz (alinhado ao Design System "Haru Original") e listeners globais `error` e `unhandledrejection` em `main.tsx`.
+  - **6. Ambiente & Docker (`.env.example`, `Dockerfile.mobile`):**
+    - Adicionadas variáveis `LOG_LEVEL`, `SERVICE_NAME` e `VITE_CLIENT_LOGS_ENABLED` ao `.env.example` e `ARG`/`ENV VITE_CLIENT_LOGS_ENABLED` no `Dockerfile.mobile`.
+- **Validação & Testes:**
+  - `npx tsc --noEmit` (API e Mobile): 0 erros.
+  - `npm run lint`: 0 erros.
+  - `npm test` (Jest): 6 suítes e **52/52 testes** aprovados (incluindo `observability.spec.ts` e `client-logger-core.spec.ts`).
+  - `npm run build` (`nx run-many --target=build --projects=api,mobile`): 4/4 targets compilados com sucesso e output `NODE_ENV=production` validado em JSON no `stdout`.
+- **Documentação Atualizada:** [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md), [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import { OrderStatus, Prisma } from "@prisma/client";
@@ -23,6 +24,8 @@ type OrderWithRelations = Prisma.OrderGetPayload<{
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     private prisma: PrismaService,
     private stockService: StockService,
@@ -1114,7 +1117,11 @@ export class OrdersService {
           results.push(await this.update(id, { status: newStatus }));
         }
       } catch (e) {
-        console.error(`Erro ao atualizar pedido ${id} para ${newStatus} no lote:`, e);
+        const errorStack = e instanceof Error ? e.stack : String(e);
+        this.logger.error(
+          `Erro ao atualizar pedido ${id} para ${newStatus} no lote`,
+          errorStack
+        );
       }
     }
     return { count: results.length, results };
