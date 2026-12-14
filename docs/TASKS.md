@@ -258,6 +258,10 @@
     - Utilitário `reportClientError` (`client-logger-core.ts` / `client-logger.ts`) com ativação via `VITE_CLIENT_LOGS_ENABLED` ou produção, deduplicação e limite de 10 erros/minuto por sessão via `navigator.sendBeacon` com fallback `fetch(..., { keepalive: true })`.
     - `ErrorBoundary` raiz alinhado ao Design System "Haru Original" + listeners globais `error` (`window.onerror`) e `unhandledrejection` registrados em `apps/mobile/src/main.tsx`.
   - **Configuração & Deploy:** Variáveis `LOG_LEVEL`, `SERVICE_NAME` e `VITE_CLIENT_LOGS_ENABLED` adicionadas ao `.env.example`, `ARG`/`ENV` no `Dockerfile.mobile` e cobertura de testes Jest (52/52).
+- `[x]` **Seed Realista de Desenvolvimento com Cadeia Produtiva de Cookies em 4 Níveis (BOM Completo):**
+  - Reconstrução de `apps/api/prisma/seed.ts` simulando o fluxo real da cozinha: **Matérias-Primas & Embalagens ➔ Recheios (Panela & Porcionados Congelados) & Massas Base (1600g) ➔ Massas Boleadas Congeladas (Freezer) ➔ Cookies Prontos (Forno/Balcão)** e Bebidas.
+  - 7 categorias, 13 subcategorias, 73 produtos, 36 receitas (138 vínculos BOM) usando `unit-conversion.ts` com validação de CMV recursivo (margens reais de 65%–81%).
+  - Histórico determinístico de 30 dias (147 pedidos concluídos com `completedAt`, 8 descartes `WASTE`, 1.748 lançamentos no Ledger com `batchId` e saldos calibrados para `Stock`, `BakingSuggestionModal`, `BroadcastMenuModal` e `Insights`), clientes fictícios sem PII e validação contra PostgreSQL 15 (`npm run prisma:seed` e `npm run seed`).
 - `[ ]` **Módulo Seguro de Sincronização e Importação de Dados (Produção ➔ Dev):**
   - **Exportação Segura em Produção (`apps/api`):**
     - Endpoint fechado `GET /admin/database/export` protegido por chave secreta dedicada no header (`X-Database-Sync-Key`) com comparação em tempo constante (`crypto.timingSafeEqual`).

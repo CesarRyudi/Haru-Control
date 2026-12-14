@@ -1001,3 +1001,31 @@
   - `npm test` (Jest): 6 suítes e **52/52 testes** aprovados (incluindo `observability.spec.ts` e `client-logger-core.spec.ts`).
   - `npm run build` (`nx run-many --target=build --projects=api,mobile`): 4/4 targets compilados com sucesso e output `NODE_ENV=production` validado em JSON no `stdout`.
 - **Documentação Atualizada:** [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md), [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).
+
+---
+
+### [2026-12-14] Seed Realista de Desenvolvimento com Cadeia Produtiva de Cookies em 4 Níveis (BOM Completo)
+
+- **Contexto:** Evolução do script de povoamento de desenvolvimento (`apps/api/prisma/seed.ts`) para refletir a operação real da Haru Cookies de ponta a ponta — substituindo receitas diretas simples (cookie ➔ farinha) pela cadeia produtiva completa: **Matérias-Primas & Embalagens ➔ Recheios & Massas Base ➔ Massas Boleadas Congeladas (Freezer) ➔ Cookies Prontos (Forno/Balcão)**.
+- **Implementações Realizadas (`apps/api/prisma/seed.ts`):**
+  - **1. Hierarquia Real de Categorias & Subcategorias (7 categorias, 13 subcategorias, 73 produtos):**
+    - `Insumos & Matérias-Primas` (`Farinhas & Secos`, `Chocolates & Cacau`, `Laticínios & Ovos`, `Pastas, Castanhas & Doces`, `Aromas, Corantes & Condimentos`) e `Embalagens` (`isPurchasable: true`).
+    - `Recheios`: `Recheios Artesanais (Panela)` em gramas com `recipeYield` por panela (`Brigadeiro Tradicional` 450g, `Brigadeiro de Leite Ninho` 460g, `Brigadeiro de Pistache` 480g, `Creme de Cream Cheese` 400g) e `Recheios Porcionados Congelados` em unidades de 25g (`Nutella` e `Doce de Leite`).
+    - `Massas Base`: 6 massas em lote de batedeira (`1 receita = 1600g` em `g`: Tradicional Baunilha, Cacau 100%, Cacau Black, Red Velvet, Canela/Churros e Cenoura).
+    - `Massas Boleadas Congeladas`: 10 sabores porcionados e recheados no freezer (`Boleadas Clássicas`, `Boleadas Especiais & Recheadas`, `Boleadas Sazonais`).
+    - `Cookies` (10 sabores vendáveis prontos com finalizações pós-forno) e `Bebidas Refrescantes & Chocolates` (8 bebidas sem café/álcool, 4 com receita).
+  - **2. BOM Multi-Nível (36 receitas, 138 vínculos) & CMV Recursivo Validado:**
+    - Integração direta com `libs/utils/src/lib/unit-conversion.ts` (`convertProductQuantity`, `getParentRecipeBatchFactor`, `calculateRecursiveBomCost`), garantindo conversão exata e CMV recursivo real nos 4 níveis (margens entre 65% e 81%).
+  - **3. Ledger Contábil Coerente & Calibrado com `batchId`, `WASTE` e `completedAt`:**
+    - PRNG determinístico (Mulberry32) para reprodutibilidade total em dev e tipagem TypeScript estrita (zero `any` / zero warnings ESLint).
+    - Produção em ondas sincronizada com 147 pedidos históricos concluídos (30 dias, com `completedAt`), gerando 1.748 lançamentos com `batchId` vinculando `MANUFACTURING_PRODUCTION` e `MANUFACTURING_CONSUMPTION` (compatível com o estorno atômico em `/stock`).
+    - 8 descartes operacionais (`WASTE` com `BAKING_FAILURE`, `TASTING`, `DAMAGE` e `EXPIRED`) para popular Insights de Perdas.
+    - Calibração realista do saldo final de hoje: 0–6 cookies prontos no balcão (2 sabores zerados para testar `BroadcastMenuModal` e `BakingSuggestionModal`), 4–26 massas boleadas congeladas no freezer (`Pistache Supremo` com 4 un para disparar alerta de falta), massas/recheios em estoque e 1 insumo crítico (`Pasta Pura de Pistache` em `0.15 kg`).
+    - 25 clientes fictícios sanitizados (sem PII real) e 11 pedidos ativos no Kanban (4 `PENDING`, 3 `READY`, 2 `DRAFT`, 2 `CANCELLED`).
+- **Validação & Testes:**
+  - Execução validada contra PostgreSQL 15 local via `npm run prisma:seed` e `npm run seed` (ambos com saída idêntica e 0 saldos negativos indesejados entre os 73 produtos).
+  - `npm run lint`: 0 erros (0 warnings no `seed.ts`).
+  - `npm test` (Jest): 6/6 suítes, 52/52 testes aprovados.
+  - `npm run build`: compilação completa de `api` e `mobile` com sucesso.
+- **Documentação Atualizada:** [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).
+
