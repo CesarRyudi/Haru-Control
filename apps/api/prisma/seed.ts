@@ -189,6 +189,17 @@ async function main() {
   await prisma.customer.deleteMany();
   console.log('✅ Banco limpo.\n');
 
+  const now = new Date();
+  const daysAgo = (days: number, hour = 9, minute = 0): Date => {
+    const d = new Date(now);
+    d.setDate(d.getDate() - days);
+    d.setHours(hour, minute, 0, 0);
+    return d;
+  };
+  // Data retroativa de abertura do catálogo (anterior aos 30 dias de vendas) para que o
+  // BakingSuggestionService contabilize corretamente o histórico de demanda por produto.
+  const catalogCreatedAt = daysAgo(35, 8, 0);
+
   // 2. Categorias e Subcategorias (espelhando toda a operação: Venda -> Freezer -> Batedeira -> Panela -> Despensa)
   console.log('📂 Criando categorias e subcategorias da operação...');
 
@@ -770,6 +781,7 @@ async function main() {
         recipeYield: spec.recipeYield ?? null,
         recipeYieldUnit: spec.recipeYieldUnit ?? null,
         description: spec.description ?? null,
+        createdAt: catalogCreatedAt,
       },
     });
     productsByName.set(spec.name, created);
@@ -1190,7 +1202,9 @@ async function main() {
 
   const createdCustomers: Customer[] = [];
   for (const c of customersData) {
-    createdCustomers.push(await prisma.customer.create({ data: c }));
+    createdCustomers.push(
+      await prisma.customer.create({ data: { ...c, createdAt: catalogCreatedAt } })
+    );
   }
   console.log(`✅ ${createdCustomers.length} clientes criados.\n`);
 
@@ -1280,14 +1294,6 @@ async function main() {
       notes: notes || `Produção de ${quantityInStockUnit} ${product.unit}`,
       createdAt,
     });
-  };
-
-  const now = new Date();
-  const daysAgo = (days: number, hour = 9, minute = 0): Date => {
-    const d = new Date(now);
-    d.setDate(d.getDate() - days);
-    d.setHours(hour, minute, 0, 0);
-    return d;
   };
 
   // 6. Planejamento dos pedidos concluídos dos últimos 30 dias (antes das fornadas para calibrar o estoque real!)

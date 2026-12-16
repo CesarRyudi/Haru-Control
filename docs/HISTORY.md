@@ -1021,6 +1021,7 @@
     - Produção em ondas sincronizada com 147 pedidos históricos concluídos (30 dias, com `completedAt`), gerando 1.748 lançamentos com `batchId` vinculando `MANUFACTURING_PRODUCTION` e `MANUFACTURING_CONSUMPTION` (compatível com o estorno atômico em `/stock`).
     - 8 descartes operacionais (`WASTE` com `BAKING_FAILURE`, `TASTING`, `DAMAGE` e `EXPIRED`) para popular Insights de Perdas.
     - Calibração realista do saldo final de hoje: 0–6 cookies prontos no balcão (2 sabores zerados para testar `BroadcastMenuModal` e `BakingSuggestionModal`), 4–26 massas boleadas congeladas no freezer (`Pistache Supremo` com 4 un para disparar alerta de falta), massas/recheios em estoque e 1 insumo crítico (`Pasta Pura de Pistache` em `0.15 kg`).
+    - Produtos e clientes cadastrados com `createdAt` retroativo (35 dias atrás) para que o `BakingSuggestionService` contabilize integralmente o histórico de vendas de 30 dias sem descartar semanas anteriores.
     - 25 clientes fictícios sanitizados (sem PII real) e 11 pedidos ativos no Kanban (4 `PENDING`, 3 `READY`, 2 `DRAFT`, 2 `CANCELLED`).
 - **Validação & Testes:**
   - Execução validada contra PostgreSQL 15 local via `npm run prisma:seed`, `npm run seed` e em diretório isolado espelhando o container `Dockerfile.api` do Coolify (sem `libs/` e sem `tsconfig.json`).
