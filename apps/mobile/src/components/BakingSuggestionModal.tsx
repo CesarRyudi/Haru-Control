@@ -530,16 +530,6 @@ export default function BakingSuggestionModal({
                 >
                   📋 Copiar Resumo
                 </button>
-
-                {totalToBakeCount > 0 && (
-                  <button
-                    type="button"
-                    className="btn-baking-bake-all"
-                    onClick={handleOpenBakeModal}
-                  >
-                    🔥 Fornar Sugestão ({totalToBakeCount} un)
-                  </button>
-                )}
               </div>
             </div>
 
@@ -741,7 +731,7 @@ export default function BakingSuggestionModal({
           {totalToBakeCount > 0 && (
             <button
               type="button"
-              className="btn-baking-modal-bake"
+              className="btn-baking-modal-bake btn-baking-bake-all"
               onClick={handleOpenBakeModal}
             >
               🔥 Fornar Sugestão ({totalToBakeCount} un)

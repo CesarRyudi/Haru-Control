@@ -968,3 +968,97 @@
     - Preenchidos `agent-context/Haru-Control/repo-profile.md` e `agent-context/Haru-Control/REPO_MEMORY.md` seguindo o Token Diet (`<= 100` linhas).
 - **Validação:** `npm run lint` (0 erros), `npm test` (32/32) e `npm run build` (4/4).
 - **Documentação Atualizada:** [AGENTS.md](AGENTS.md), [HARU_CONTROL_INDEX.md](HARU_CONTROL_INDEX.md), [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md), [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).
+
+---
+
+### [2026-12-11] Observabilidade & Logging Estruturado Padronizado (JSON no stdout, Vendor-Agnostic)
+
+- **Contexto:** Padronização completa de observabilidade e logs estruturados no monorepo Nx (`apps/api` NestJS 10 + `apps/mobile` React 18/Vite 5) sem SDK proprietário de vendor — emitindo estritamente 1 JSON por linha no `stdout` em produção, pronto para Coolify Log Drain / Axiom e portável para VictoriaLogs/Loki.
+- **Implementações Realizadas:**
+  - **1. Dependências compatíveis com NestJS 10 e Node 18 (`package.json`):**
+    - Instalados `nestjs-pino@^4.6.1`, `pino@^9.14.0`, `pino-http@^10.5.0` e `pino-pretty@^13.1.3` (`devDependency`), mantendo total compatibilidade com `Dockerfile.api` (`node:18.20-alpine`).
+  - **2. Contrato de Log JSON & HTTP (`apps/api/src/common/logging/logger.config.ts`, `app.module.ts`, `main.ts`):**
+    - Configurado `LoggerModule.forRoot({ pinoHttp: buildPinoHttpOptions() })`, `bufferLogs: true` no `NestFactory.create` e `app.useLogger(app.get(Logger))`.
+    - Contrato garantido em produção (`NODE_ENV=production`): `service` (`SERVICE_NAME`, fallback `haru-control`), `env`, `level` legível em string (nunca número), `time` ISO-8601 (`pino.stdTimeFunctions.isoTime`), `source` (`backend` por padrão via `mixin`, sobrescrevível para `frontend` sem duplicação de chave), `msg`, campos HTTP (`requestId` lido de `x-request-id` ou gerado como UUID e devolvido no header de resposta, `method`, `path`, `statusCode`, `durationMs`) e `err` serializado (`type`, `message`, `stack`).
+    - Redact obrigatório de `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`, `*.password`, `*.token`, `*.refreshToken`, `*.secret`, `*.apiKey` (e variantes no topo/aninhadas), sem logar `req.body` por padrão.
+    - Rotas de healthcheck (`/health`, `/healthz`, `/api/health`) ignoradas no log automático de requests.
+    - Output legível via `pino-pretty` em desenvolvimento (`NODE_ENV !== 'production'`).
+    - Substituídos `console.log` em `apps/api/src/main.ts` e `console.error` em `apps/api/src/modules/orders/orders.service.ts` pelo logger estruturado (mantendo `apps/api/prisma/seed.ts` intacto).
+  - **3. Filtro Global de Exceções (`apps/api/src/common/filters/all-exceptions.filter.ts`):**
+    - Registrado via `APP_FILTER` no `AppModule`; loga exceções `5xx` como `error` e `4xx` como `warn` com `err`, `requestId`, `method`, `path` e `statusCode`, preservando o formato HTTP de erro padrão do NestJS e evitando vazamento de stack traces em respostas 500.
+    - Adicionado tratamento estruturado para erros de `body-parser` (`413 Payload Too Large` e `400 Invalid JSON`) em `main.ts`.
+  - **4. Ingestão Segura de Erros do Frontend (`apps/api/src/modules/client-logs/*`):**
+    - Criado endpoint `POST /api/client-logs` com parser dedicado limitado a `4kb` (aceitando `application/json` e `text/plain` de `sendBeacon`), validação estrita de schema (rejeição de propriedades extras com `400`), verificação de tamanho de payload (`413`), rate limit em memória por IP (`30 req/min`, `429`) e sem confiar em headers/tokens, logando com `source: "frontend"`, `level: "error"`, `url`, `userAgent`, `message` e `stack`.
+  - **5. Frontend Mobile (`apps/mobile/src/services/client-logger*.ts`, `components/ErrorBoundary.*`, `main.tsx`, `services/api.ts`):**
+    - Criado `reportClientError` com sanitização de query params sensíveis na URL, truncamento abaixo de 4 KB, deduplicação por assinatura e limite de 10 erros/minuto por sessão, enviando via `navigator.sendBeacon` com fallback `fetch(..., { keepalive: true })`.
+    - Ativo quando `VITE_CLIENT_LOGS_ENABLED=true` ou em build de produção (`import.meta.env.PROD`, podendo ser desativado com `false`).
+    - Integrado em `ErrorBoundary` raiz (alinhado ao Design System "Haru Original") e listeners globais `error` e `unhandledrejection` em `main.tsx`.
+  - **6. Ambiente & Docker (`.env.example`, `Dockerfile.mobile`):**
+    - Adicionadas variáveis `LOG_LEVEL`, `SERVICE_NAME` e `VITE_CLIENT_LOGS_ENABLED` ao `.env.example` e `ARG`/`ENV VITE_CLIENT_LOGS_ENABLED` no `Dockerfile.mobile`.
+- **Validação & Testes:**
+  - `npx tsc --noEmit` (API e Mobile): 0 erros.
+  - `npm run lint`: 0 erros.
+  - `npm test` (Jest): 6 suítes e **52/52 testes** aprovados (incluindo `observability.spec.ts` e `client-logger-core.spec.ts`).
+  - `npm run build` (`nx run-many --target=build --projects=api,mobile`): 4/4 targets compilados com sucesso e output `NODE_ENV=production` validado em JSON no `stdout`.
+- **Documentação Atualizada:** [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md), [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).
+
+---
+
+### [2026-12-14] Seed Realista de Desenvolvimento com Cadeia Produtiva de Cookies em 4 Níveis (BOM Completo)
+
+- **Contexto:** Evolução do script de povoamento de desenvolvimento (`apps/api/prisma/seed.ts`) para refletir a operação real da Haru Cookies de ponta a ponta — substituindo receitas diretas simples (cookie ➔ farinha) pela cadeia produtiva completa: **Matérias-Primas & Embalagens ➔ Recheios & Massas Base ➔ Massas Boleadas Congeladas (Freezer) ➔ Cookies Prontos (Forno/Balcão)**.
+- **Implementações Realizadas (`apps/api/prisma/seed.ts`):**
+  - **1. Hierarquia Real de Categorias & Subcategorias (7 categorias, 13 subcategorias, 73 produtos):**
+    - `Insumos & Matérias-Primas` (`Farinhas & Secos`, `Chocolates & Cacau`, `Laticínios & Ovos`, `Pastas, Castanhas & Doces`, `Aromas, Corantes & Condimentos`) e `Embalagens` (`isPurchasable: true`).
+    - `Recheios`: `Recheios Artesanais (Panela)` em gramas com `recipeYield` por panela (`Brigadeiro Tradicional` 450g, `Brigadeiro de Leite Ninho` 460g, `Brigadeiro de Pistache` 480g, `Creme de Cream Cheese` 400g) e `Recheios Porcionados Congelados` em unidades de 25g (`Nutella` e `Doce de Leite`).
+    - `Massas Base`: 6 massas em lote de batedeira (`1 receita = 1600g` em `g`: Tradicional Baunilha, Cacau 100%, Cacau Black, Red Velvet, Canela/Churros e Cenoura).
+    - `Massas Boleadas Congeladas`: 10 sabores porcionados e recheados no freezer (`Boleadas Clássicas`, `Boleadas Especiais & Recheadas`, `Boleadas Sazonais`).
+    - `Cookies` (10 sabores vendáveis prontos com finalizações pós-forno) e `Bebidas Refrescantes & Chocolates` (8 bebidas sem café/álcool, 4 com receita).
+  - **2. BOM Multi-Nível (36 receitas, 138 vínculos) & CMV Recursivo Validado (100% Autocontido):**
+    - Helpers puros autocontidos (`convertProductQuantity`, `getParentRecipeBatchFactor`, `calculateRecursiveBomCost`) espelhando `libs/utils/src/lib/unit-conversion.ts`, garantindo conversão exata, CMV recursivo real nos 4 níveis (margens entre 65% e 81%) e execução direta dentro do container Docker de Dev no Coolify (`npm run seed`, sem depender de `libs/` ou `tsconfig.json`).
+  - **3. Ledger Contábil Coerente & Calibrado com `batchId`, `WASTE` e `completedAt`:**
+    - PRNG determinístico (Mulberry32) para reprodutibilidade total em dev e tipagem TypeScript estrita (zero `any` / zero warnings ESLint).
+    - Produção em ondas sincronizada com 147 pedidos históricos concluídos (30 dias, com `completedAt`), gerando 1.748 lançamentos com `batchId` vinculando `MANUFACTURING_PRODUCTION` e `MANUFACTURING_CONSUMPTION` (compatível com o estorno atômico em `/stock`).
+    - 8 descartes operacionais (`WASTE` com `BAKING_FAILURE`, `TASTING`, `DAMAGE` e `EXPIRED`) para popular Insights de Perdas.
+    - Calibração realista do saldo final de hoje: 0–6 cookies prontos no balcão (2 sabores zerados para testar `BroadcastMenuModal` e `BakingSuggestionModal`), 4–26 massas boleadas congeladas no freezer (`Pistache Supremo` com 4 un para disparar alerta de falta), massas/recheios em estoque e 1 insumo crítico (`Pasta Pura de Pistache` em `0.15 kg`).
+    - Produtos e clientes cadastrados com `createdAt` retroativo (35 dias atrás) para que o `BakingSuggestionService` contabilize integralmente o histórico de vendas de 30 dias sem descartar semanas anteriores.
+    - 25 clientes fictícios sanitizados (sem PII real) e 11 pedidos ativos no Kanban (4 `PENDING`, 3 `READY`, 2 `DRAFT`, 2 `CANCELLED`).
+- **Validação & Testes:**
+  - Execução validada contra PostgreSQL 15 local via `npm run prisma:seed`, `npm run seed` e em diretório isolado espelhando o container `Dockerfile.api` do Coolify (sem `libs/` e sem `tsconfig.json`).
+  - `npm run lint`: 0 erros (0 warnings no `seed.ts`).
+  - `npm test` (Jest): 6/6 suítes, 52/52 testes aprovados.
+  - `npm run build`: compilação completa de `api` e `mobile` com sucesso.
+- **Documentação Atualizada:** [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).
+
+---
+
+### [2026-12-16] Refinamentos de UX para BOM em 4 Níveis, Peso Recursivo e Teste E2E Completo da Cadeia de Cookies
+
+- **Contexto:** Revisão ponta a ponta do cadastro e operação da cadeia produtiva em 4 níveis (Matérias-Primas ➔ Massa Base & Recheio Congelado ➔ Cookie Congelado ➔ Cookie Pronto), correção dos atritos de UX identificados, criação de teste E2E 100% via UI cobrindo o fluxo completo e inspeção visual manual em viewport mobile (`Pixel 7`).
+- **Implementações Realizadas:**
+  - **1. Peso Recursivo em Receitas Multi-Nível (`libs/utils/src/lib/unit-conversion.ts`, `ProductsService`, `ProductRecipe.tsx`):**
+    - Implementado `calculateRecursiveBomWeightGrams` (com proteção contra ciclos e cobertura em `unit-conversion.spec.ts`), somando gramaturas de sub-receitas em contagem (`un`) — ex.: `Cookie Pronto` ➔ `Cookie Congelado` (`65g` Massa + `1 un` Recheio Congelado [`25g` Nutella]) = `90g`.
+    - Integrado em `GET /products/:id/recipe/details` (`totalWeightGrams`) e exibido no card **Peso dos Itens** de `ProductRecipe.tsx`.
+  - **2. Refinamentos de UX para Itens de Produção (`Products.tsx`, `ProductRecipe.tsx`, `Stock.tsx`, `Products.css`, `Stock.css`):**
+    - Adicionado filtro rápido **`Produção`** (`!isSellable && !isPurchasable`) e badge dedicada **`Produção`** em `Products.tsx` e `Stock.tsx` (com quebra de linha nos chips no mobile).
+    - Cards de produtos intermediários com preço `R$ 0,00` e receita agora exibem **`Custo via receita`** em `Products.tsx`, e o modal de produto traz orientações claras para preço `R$ 0,00` e uso de `recipeYield` apenas em receitas de lote.
+    - Suavizada a dica de unidade `un` em `ProductRecipe.tsx` (ocultada para insumos compráveis e reformulada como nota neutra para não induzir cadastro de peso em itens unitários).
+  - **3. Correções de UX/Layout do QA Visual Mobile (`Stock.tsx`, `Stock.css`, `ProductRecipe.tsx`, `BakingSuggestionModal.tsx`, `PinLogin.tsx`):**
+    - **Barra de Ações do Estoque (2×2 no mobile):** `.stock-quick-actions-4` ajustado para `repeat(4, minmax(0, 1fr))` em telas maiores e grid `2×2` em `max-width: 480px`, eliminando o corte horizontal do botão `Perda` (`scrollWidth === clientWidth`).
+    - **Histórico de Estoque Agrupado por Lote (`batchId`):** Limite da consulta sem filtro elevado de `50` para `150` (com filtro: `60`) e consumos `MANUFACTURING_CONSUMPTION` agrupados dentro do card `MANUFACTURING_PRODUCTION` correspondente por `batchId` sob toggle colapsável (`N insumos consumidos ▾`), mantendo exibição individual ao filtrar por um insumo específico.
+    - **Card de Rendimento Condicional & Navegação para Sub-receitas (`ProductRecipe.tsx`):** Banner `"Peso / Rendimento da Receita"` agora aparece apenas quando há `recipeYield` customizado ou para intermediários sem ingredientes / em unidade de massa (`g`/`kg`), removendo redundância em cookies vendáveis; ingredientes que possuem receita própria ganharam botão `<BookOpen />` para abrir diretamente `/products/:childId/recipe`.
+    - **Limpeza de Redundâncias em Modais (`BakingSuggestionModal.tsx`, `Stock.tsx`):** Removido botão duplicado `"🔥 Fornar Sugestão"` do corpo do modal (mantendo apenas o botão fixo no rodapé com `.btn-baking-bake-all`) e deduplicada a exibição de rendimento `1600g (1600 g)` no modal de Produção do Estoque (`Rendimento (1600 g):` + badge `1 receita = 1600g`).
+    - **Feedback de Rede no Login (`PinLogin.tsx`):** Mensagem `"PIN inválido"` restrita a HTTP `401`; falhas de rede/servidor agora exibem `"Erro de conexão com o servidor. Verifique sua internet e tente novamente."`.
+  - **4. Suíte E2E da Cadeia de 4 Níveis (`e2e/specs/11-cookie-production-chain.spec.ts`, `playwright.config.ts`):**
+    - Novo teste Playwright 100% pela UI criando matérias-primas, massa base (`1600g`), recheio congelado (`25g` Nutella), cookie congelado (`65g` massa + `1 un` recheio) e cookie pronto (`1 un` congelado + embalagem), validando CMV/peso recursivos, ausência do banner redundante de rendimento, navegação direta de sub-receita, compras, produção sequencial com preview BOM, histórico agrupado por lote, saldos exatos no banco, venda no Kanban sem dupla baixa e estorno atômico.
+    - Suporte opcional à env `PLAYWRIGHT_EXECUTABLE_PATH` em `playwright.config.ts` para ambientes com Chromium pré-instalado.
+- **Validação & QA Manual:**
+  - `npm run lint`: 0 erros (0 warnings nos arquivos alterados).
+  - `npm test` (Jest): 6/6 suítes, **53/53 testes** aprovados.
+  - `npm run build`: 4/4 targets (`types`, `utils`, `api`, `mobile`) compilados com sucesso.
+  - `npm run test:e2e` (Playwright `Pixel 7`): **18/18 testes** aprovados.
+  - Revalidação visual pós-correção em mobile (`Pixel 7`, `412×915`) confirmando zero overflow horizontal na barra 2×2 do Estoque, histórico de lote agrupado e expansível, receita de cookie limpa com atalho de sub-receita e modal de Sugestão de Fornada com botão único.
+- **Documentação Atualizada:** [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).
+
+
+

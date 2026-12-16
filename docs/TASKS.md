@@ -247,6 +247,26 @@
   - Ajuste do `.gitignore` para versionar `.agents/` (`environment.json` e `skills/`) e `HARU_CONTROL_INDEX.md` (mantendo `.gemini/` ignorado).
   - Atualização de `HARU_CONTROL_INDEX.md`, `docs/PROJECT_CONTEXT.md` e skills (`.agents/skills/haru-control-init`, `.agents/skills/report-bug`) para refletir o estado real da Fase 2 e compatibilidade cloud/cross-agent.
   - Vinculação via `tk-link` ao `agent-context/Haru-Control/` com `repo-profile.md` e `REPO_MEMORY.md` populados.
+- `[x]` **Observabilidade & Logging Estruturado Padronizado (JSON no stdout, Vendor-Agnostic):**
+  - **Backend (`apps/api` — `nestjs-pino` + `pino-http` + `pino` + `pino-pretty`):**
+    - Contrato padronizado em produção (1 JSON por linha no `stdout`): `service` (`SERVICE_NAME`, fallback `haru-control`), `env`, `level` legível em string (`debug`|`info`|`warn`|`error`|`fatal`), `time` ISO-8601, `source` (`backend`|`frontend`), `msg`, campos HTTP (`requestId` com echo/geração UUID em `x-request-id`, `method`, `path`, `statusCode`, `durationMs`), `err` serializado, redaction obrigatório de credenciais/headers sensíveis e exclusão de healthchecks (`/health`, `/healthz`, `/api/health`) no log automático.
+    - Output legível via `pino-pretty` em desenvolvimento (`NODE_ENV !== 'production'`).
+    - Novo filtro global `AllExceptionsFilter` logando exceções 5xx como `error` e 4xx como `warn` com `err`, `requestId` e `statusCode` preservando o formato HTTP de erro do NestJS.
+    - Remoção de `console.log`/`console.error` soltos em `apps/api/src` (`main.ts` e `orders.service.ts`), preservando `prisma/seed.ts`.
+  - **Ingestão de Erros do Cliente (`POST /api/client-logs`) & Frontend (`apps/mobile`):**
+    - Endpoint leve `POST /api/client-logs` com validação estrita de schema (rejeição de campos extras), limite de tamanho de 4 KB no parser e controller, rate limit em memória por IP (30 req/min) e sem confiança em headers/tokens, logando com `source: "frontend"` e `level: "error"`.
+    - Utilitário `reportClientError` (`client-logger-core.ts` / `client-logger.ts`) com ativação via `VITE_CLIENT_LOGS_ENABLED` ou produção, deduplicação e limite de 10 erros/minuto por sessão via `navigator.sendBeacon` com fallback `fetch(..., { keepalive: true })`.
+    - `ErrorBoundary` raiz alinhado ao Design System "Haru Original" + listeners globais `error` (`window.onerror`) e `unhandledrejection` registrados em `apps/mobile/src/main.tsx`.
+  - **Configuração & Deploy:** Variáveis `LOG_LEVEL`, `SERVICE_NAME` e `VITE_CLIENT_LOGS_ENABLED` adicionadas ao `.env.example`, `ARG`/`ENV` no `Dockerfile.mobile` e cobertura de testes Jest (52/52).
+- `[x]` **Seed Realista de Desenvolvimento com Cadeia Produtiva de Cookies em 4 Níveis (BOM Completo):**
+  - Reconstrução de `apps/api/prisma/seed.ts` simulando o fluxo real da cozinha: **Matérias-Primas & Embalagens ➔ Recheios (Panela & Porcionados Congelados) & Massas Base (1600g) ➔ Massas Boleadas Congeladas (Freezer) ➔ Cookies Prontos (Forno/Balcão)** e Bebidas.
+  - 7 categorias, 13 subcategorias, 73 produtos, 36 receitas (138 vínculos BOM) com helpers autocontidos de conversão/CMV recursivo (margens reais de 65%–81%, pronto para rodar direto no container Docker de Dev no Coolify).
+  - Histórico determinístico de 30 dias (147 pedidos concluídos com `completedAt`, 8 descartes `WASTE`, 1.748 lançamentos no Ledger com `batchId` e saldos calibrados para `Stock`, `BakingSuggestionModal`, `BroadcastMenuModal` e `Insights`), clientes fictícios sem PII e validação contra PostgreSQL 15 (`npm run prisma:seed`, `npm run seed` e execução isolada tipo container).
+- `[x]` **Refinamentos de UX para Cadeia Produtiva em 4 Níveis, QA Visual Mobile & E2E Completo (`11-cookie-production-chain.spec.ts`):**
+  - Peso recursivo de fichas técnicas (`calculateRecursiveBomWeightGrams`) em `libs/utils`, `ProductsService` e `ProductRecipe.tsx`, cobrindo sub-receitas em contagem (`un`).
+  - Filtro rápido e badge **`Produção`** em `Products.tsx` e `Stock.tsx`, exibição de **`Custo via receita`** em intermediários, dicas claras de cadastro (preço R$ 0,00 e `recipeYield`) e suavização do aviso de unidade `un` em `ProductRecipe.tsx`.
+  - Correções do QA visual mobile (`Pixel 7`, `412×915`): barra de ações do Estoque em grid `2×2` sem corte do botão `Perda`, Histórico de Estoque agrupando consumos por `batchId` sob toggle colapsável (`N insumos consumidos`), card de rendimento condicional + botão `<BookOpen />` para navegar a sub-receitas em `ProductRecipe.tsx`, remoção de duplicidades em `BakingSuggestionModal.tsx` e no modal de Produção de `Stock.tsx`, e distinção entre erro de rede e HTTP `401` em `PinLogin.tsx`.
+  - Novo teste Playwright E2E `e2e/specs/11-cookie-production-chain.spec.ts` 100% pela UI validando cadastro, produção em 4 etapas, baixas exatas, CMV/peso recursivos, navegação de sub-receita, histórico agrupado por lote, venda no Kanban e estorno atômico (18/18 E2E e 53/53 Jest aprovados).
 - `[ ]` **Módulo Seguro de Sincronização e Importação de Dados (Produção ➔ Dev):**
   - **Exportação Segura em Produção (`apps/api`):**
     - Endpoint fechado `GET /admin/database/export` protegido por chave secreta dedicada no header (`X-Database-Sync-Key`) com comparação em tempo constante (`crypto.timingSafeEqual`).

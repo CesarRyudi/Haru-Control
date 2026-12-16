@@ -7,6 +7,7 @@ import {
   formatProductYieldBadge,
   formatStockYieldEquivalence,
   calculateRecursiveBomCost,
+  calculateRecursiveBomWeightGrams,
   CostableProduct,
 } from './unit-conversion';
 
@@ -141,6 +142,70 @@ describe('Unit Conversion & Recipe Yield (Massa / Pacotes)', () => {
     const cicloB: CostableProduct = { id: 'b', unit: 'un', price: 5, recipeItems: [{ childId: 'a', quantity: 1, unit: 'un' }] };
     const cycleMap = new Map<string, CostableProduct>([['a', cicloA], ['b', cicloB]]);
     expect(() => calculateRecursiveBomCost(cicloA, cycleMap)).not.toThrow();
+    expect(() => calculateRecursiveBomWeightGrams(cicloA, cycleMap)).not.toThrow();
+    expect(calculateRecursiveBomWeightGrams(cicloA, cycleMap)).toBe(0);
+  });
+
+  test('calculateRecursiveBomWeightGrams soma peso em cadeia de 4 níveis (Matéria-Prima -> Massa/Recheio -> Congelado -> Cookie)', () => {
+    const farinha: CostableProduct = { id: 'farinha', unit: 'kg', price: 6.5, recipeItems: [] };
+    const manteiga: CostableProduct = { id: 'manteiga', unit: 'kg', price: 48, recipeItems: [] };
+    const nutella: CostableProduct = { id: 'nutella', unit: 'kg', price: 62, recipeItems: [] };
+    const embalagem: CostableProduct = { id: 'embalagem', unit: 'un', price: 0.75, recipeItems: [] };
+
+    const massaBase: CostableProduct = {
+      id: 'massa',
+      unit: 'g',
+      price: 0,
+      recipeYield: 1600,
+      recipeYieldUnit: 'g',
+      recipeItems: [
+        { childId: 'farinha', quantity: 1000, unit: 'g' },
+        { childId: 'manteiga', quantity: 600, unit: 'g' },
+      ],
+    };
+
+    const recheioCongelado: CostableProduct = {
+      id: 'recheio',
+      unit: 'un',
+      price: 0,
+      recipeItems: [{ childId: 'nutella', quantity: 25, unit: 'g' }],
+    };
+
+    const cookieCongelado: CostableProduct = {
+      id: 'congelado',
+      unit: 'un',
+      price: 0,
+      recipeItems: [
+        { childId: 'massa', quantity: 65, unit: 'g' },
+        { childId: 'recheio', quantity: 1, unit: 'un' },
+      ],
+    };
+
+    const cookiePronto: CostableProduct = {
+      id: 'cookie',
+      unit: 'un',
+      price: 18,
+      recipeItems: [
+        { childId: 'congelado', quantity: 1, unit: 'un' },
+        { childId: 'embalagem', quantity: 1, unit: 'un' },
+      ],
+    };
+
+    const map = new Map<string, CostableProduct>([
+      ['farinha', farinha],
+      ['manteiga', manteiga],
+      ['nutella', nutella],
+      ['embalagem', embalagem],
+      ['massa', massaBase],
+      ['recheio', recheioCongelado],
+      ['congelado', cookieCongelado],
+      ['cookie', cookiePronto],
+    ]);
+
+    expect(calculateRecursiveBomWeightGrams(recheioCongelado, map)).toBe(25);
+    expect(calculateRecursiveBomWeightGrams(cookieCongelado, map)).toBe(90);
+    expect(calculateRecursiveBomWeightGrams(cookiePronto, map)).toBe(90);
   });
 });
+
 

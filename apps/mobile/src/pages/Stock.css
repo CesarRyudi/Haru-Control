@@ -143,6 +143,7 @@
 .stock-filter-chips {
   display: flex;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
 .stock-filter-chip {
@@ -301,6 +302,11 @@
 .stock-pill-buy {
   background: var(--haru-primary-soft, #E5F1FC);
   color: var(--haru-primary, #3469A6);
+}
+
+.stock-pill-prod {
+  background: #EFE7FA;
+  color: #5B21B6;
 }
 
 .stock-page .btn-primary {
@@ -526,7 +532,19 @@
 
 /* === Melhorias de UX: Abas no Modal, Preview de Consumo (BOM) e Histórico/Estorno === */
 .stock-quick-actions-4 {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stock-quick-actions-4 .stock-quick-btn {
+  min-width: 0;
+  padding: 10px 8px;
+}
+
+@media (max-width: 480px) {
+  .stock-quick-actions-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .stock-pill-recipe {
@@ -896,3 +914,46 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+.stock-history-batch-toggle {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--haru-border, #CAE5E6);
+  background: #FFFFFF;
+  color: var(--haru-primary, #3469A6);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stock-history-batch-list {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  list-style: none;
+  background: #FFFFFF;
+  border: 1px solid var(--haru-border, #CAE5E6);
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stock-history-batch-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--haru-text-2, #5D4A40);
+}
+
+.stock-history-batch-item strong {
+  color: var(--haru-danger, #C5394A);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+

@@ -60,11 +60,15 @@ haru-control/
 │   │   │   ├── schema.prisma                 # Schema oficial do Prisma e enums
 │   │   │   └── migrations/                   # Histórico de migrations SQL
 │   │   └── src/
-│   │       ├── main.ts                       # Bootstrap da API NestJS
-│   │       ├── app.module.ts                 # Módulo raiz da aplicação
+│   │       ├── main.ts                       # Bootstrap da API NestJS (Pino, CORS, limite 4 KB em client-logs)
+│   │       ├── app.module.ts                 # Módulo raiz da aplicação (LoggerModule + AllExceptionsFilter)
+│   │       ├── common/
+│   │       │   ├── logging/                  # Contrato padronizado Pino JSON stdout + redaction + pino-http
+│   │       │   └── filters/                  # AllExceptionsFilter (5xx error / 4xx warn estruturado)
 │   │       └── modules/
 │   │           ├── auth/                     # Autenticação por PIN e WebAuthn
 │   │           ├── categories/               # CRUD de Categorias
+│   │           ├── client-logs/              # Ingestão leve POST /api/client-logs (4 KB, schema estrito, rate limit)
 │   │           ├── subcategories/            # CRUD de Subcategorias hierárquicas
 │   │           ├── customers/                # Gestão e histórico de Clientes
 │   │           ├── manufacturing/            # Produção de receitas e baixa de insumos
@@ -75,13 +79,14 @@ haru-control/
 │   │
 │   └── mobile/
 │       └── src/
-│           ├── main.tsx                      # Bootstrap React SPA
+│           ├── main.tsx                      # Bootstrap React SPA (ErrorBoundary + listeners globais)
 │           ├── styles.css                    # Design System "Haru Original" (tokens globais)
 │           ├── app/App.tsx                   # Roteador principal da aplicação
 │           ├── components/
 │           │   ├── BottomNavigation.tsx      # Navegação inferior mobile
 │           │   ├── BakingSuggestionModal.tsx # Modal de sugestão de fornada + consolidação BOM
-│           │   └── BroadcastMenuModal.tsx    # Gerador de cardápio para WhatsApp
+│           │   ├── BroadcastMenuModal.tsx    # Gerador de cardápio para WhatsApp
+│           │   └── ErrorBoundary.tsx         # ErrorBoundary raiz reportando erros de renderização
 │           ├── pages/
 │           │   ├── PinLogin.tsx              # Tela de Login com PIN e WebAuthn
 │           │   ├── OrderBoard.tsx            # Board Kanban de Pedidos (swipe, lote, Pix QR local)
@@ -96,7 +101,8 @@ haru-control/
 │           ├── store/
 │           │   └── useOrderDraft.ts          # Gerenciamento de rascunho de pedidos (Zustand)
 │           └── services/
-│               └── api.ts                    # Cliente Axios configurado com base URL
+│               ├── api.ts                    # Cliente Axios configurado com base URL
+│               └── client-logger.ts          # Report de erros frontend (dedup, 10/min, sendBeacon/keepalive)
 │
 ├── libs/
 │   ├── types/                                # Interfaces TypeScript compartilhadas
@@ -194,6 +200,8 @@ _Objetivo: Aprimorar a experiência de atendimento, agilidade mobile, automaçõ
 - `DATABASE_URL` — Connection string do banco PostgreSQL (ex: `postgresql://user:pass@host:5432/haru_control?schema=public`)
 - `PORT` — Porta de escuta da API (padrão: `3000`)
 - `PIN_CODE` — Código PIN numérico de acesso operacional (padrão: `1234`)
+- `LOG_LEVEL` — Nível mínimo de log estruturado (`debug`, `info`, `warn`, `error`, `fatal`; padrão em prod: `info`)
+- `SERVICE_NAME` — Nome do serviço emitido nos logs JSON (`service`; padrão: `haru-control`)
 - `PUSHOVER_USER_KEY` — Chave de usuário do Pushover para recebimento de alertas
 - `PUSHOVER_API_TOKEN` — Token da aplicação criada no Pushover
 
@@ -203,3 +211,4 @@ _Objetivo: Aprimorar a experiência de atendimento, agilidade mobile, automaçõ
 - `VITE_PIX_NAME` — Nome fantasia exibido no BR Code Pix
 - `VITE_PIX_CITY` — Cidade exibida no BR Code Pix
 - `VITE_CATALOG_URL` — Link do catálogo WhatsApp usado na mensagem de divulgação
+- `VITE_CLIENT_LOGS_ENABLED` — Habilita envio de erros não tratados do cliente para `POST /api/client-logs` (`true`/`false`; padrão ativo em produção)
