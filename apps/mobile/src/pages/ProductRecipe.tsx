@@ -10,6 +10,7 @@ import {
   Search,
   Link2,
   AlertTriangle,
+  BookOpen,
 } from "lucide-react";
 import api from "../services/api";
 import { FloatingActionButton, NumberInput, Toast } from "@haru-control/ui";
@@ -61,6 +62,7 @@ export default function ProductRecipe() {
   const [recipe, setRecipe] = useState<RecipeItemView[]>([]);
   const [usedIn, setUsedIn] = useState<RecipeUsedInItem[]>([]);
   const [costSummary, setCostSummary] = useState<RecipeDetailsResponse["costSummary"] | null>(null);
+  const [serverTotalWeightGrams, setServerTotalWeightGrams] = useState<number>(0);
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -98,6 +100,7 @@ export default function ProductRecipe() {
       setRecipe(detailsRes.data?.items || []);
       setUsedIn(detailsRes.data?.usedIn || []);
       setCostSummary(detailsRes.data?.costSummary || null);
+      setServerTotalWeightGrams(Number(detailsRes.data?.totalWeightGrams || 0));
 
       const eligibleProducts = (allProductsRes.data || [])
         .filter((p: Product) => p.id !== id)
@@ -109,8 +112,11 @@ export default function ProductRecipe() {
     }
   };
 
-  // Calcula a soma total em gramas dos ingredientes que são de massa (g/kg/mg)
+  // Usa o peso recursivo calculado pela API (cobre sub-receitas em 4 níveis como Cookie -> Congelado -> Recheio/Massa)
   const calculatedRecipeWeightGrams = useMemo(() => {
+    if (serverTotalWeightGrams > 0) {
+      return Math.round(serverTotalWeightGrams * 100) / 100;
+    }
     let totalGrams = 0;
     for (const item of recipe) {
       const itemUnit = item.unit || item.child?.unit || "un";
@@ -139,7 +145,7 @@ export default function ProductRecipe() {
       }
     }
     return Math.round(totalGrams * 100) / 100;
-  }, [recipe]);
+  }, [recipe, serverTotalWeightGrams]);
 
   const filteredAvailableProducts = useMemo(() => {
     const q = ingredientSearch.trim().toLowerCase();
@@ -225,8 +231,13 @@ export default function ProductRecipe() {
     }));
   };
 
+  const availableProductsMap = useMemo(
+    () => new Map(availableProducts.map((p) => [p.id, p])),
+    [availableProducts]
+  );
+
   const selectedChildProduct =
-    availableProducts.find((p) => p.id === formData.childId) || editingItem?.child;
+    availableProductsMap.get(formData.childId) || editingItem?.child;
   const compatibleUnits = getCompatibleUnitsForProduct(selectedChildProduct);
   const currentStep = getRecommendedStepForUnit(formData.unit);
   const parentBatchFactor = getParentRecipeBatchFactor(product);
@@ -234,6 +245,11 @@ export default function ProductRecipe() {
     product?.recipeYield != null &&
     Number(product.recipeYield) > 0 &&
     Boolean(product?.recipeYieldUnit);
+  const showYieldBanner =
+    hasCustomYield ||
+    (!product?.isSellable &&
+      !product?.isPurchasable &&
+      (recipe.length === 0 || getUnitDimension(product?.unit) === "mass"));
 
   const impactScopeLabel =
     hasCustomYield && parentBatchFactor > 1
@@ -550,35 +566,40 @@ export default function ProductRecipe() {
         </div>
       )}
 
-      {/* Card de Peso / Rendimento da Receita */}
-      <div className={`recipe-yield-card ${hasCustomYield ? "configured" : ""}`}>
-        <div style={{ flex: 1, minWidth: "200px" }}>
-          <div className="recipe-yield-title">
-            <Scale size={15} />
-            <span>Peso / Rendimento da Receita</span>
-          </div>
-          {hasCustomYield ? (
-            <p className="recipe-yield-desc">
-              <strong>{yieldBadgeText || `${Number(product?.recipeYield)} ${product?.recipeYieldUnit}`}</strong>{" "}
-              ({Number(product?.recipeYield)} {product?.recipeYieldUnit})
-              <span className="recipe-yield-hint">
-                Permite usar este item em gramas/quilos dentro de outras receitas e atalhos rápidos no Estoque.
+      {/* Card de Peso / Rendimento da Receita (exibido quando configurado ou relevante para massas/bases) */}
+      {showYieldBanner && (
+        <div className={`recipe-yield-card ${hasCustomYield ? "configured" : ""}`}>
+          <div style={{ flex: 1, minWidth: "200px" }}>
+            <div className="recipe-yield-title">
+              <Scale size={15} />
+              <span>
+                {hasCustomYield
+                  ? `Peso / Rendimento (${Number(product?.recipeYield)} ${product?.recipeYieldUnit})`
+                  : "Peso / Rendimento da Receita"}
               </span>
-            </p>
-          ) : (
-            <p className="recipe-yield-desc muted">
-              Se este produto for uma <strong>Massa / Base</strong> (ex: 1 massa pesa 1600g) ou uma receita em lote (ex: rende 20 un), defina o rendimento aqui.
-            </p>
-          )}
+            </div>
+            {hasCustomYield ? (
+              <p className="recipe-yield-desc">
+                <strong>{yieldBadgeText || `${Number(product?.recipeYield)} ${product?.recipeYieldUnit}`}</strong>
+                <span className="recipe-yield-hint">
+                  Permite usar este item em gramas/quilos dentro de outras receitas e atalhos rápidos no Estoque.
+                </span>
+              </p>
+            ) : (
+              <p className="recipe-yield-desc muted">
+                Se este produto for uma <strong>Massa / Base</strong> (ex: 1 massa pesa 1600g) ou uma receita em lote (ex: rende 20 un), defina o rendimento aqui.
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={handleOpenYieldModal}
+            className={`recipe-yield-btn ${hasCustomYield ? "outline" : "solid"}`}
+          >
+            {hasCustomYield ? "Editar Peso" : "Definir Peso (ex: 1600g)"}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={handleOpenYieldModal}
-          className={`recipe-yield-btn ${hasCustomYield ? "outline" : "solid"}`}
-        >
-          {hasCustomYield ? "Editar Peso" : "Definir Peso (ex: 1600g)"}
-        </button>
-      </div>
+      )}
 
       {/* Lista de Ingredientes */}
       <div className="products-list">
@@ -595,6 +616,8 @@ export default function ProductRecipe() {
               {recipe.map((item) => {
                 const recipeUnit = item.unit || item.child?.unit || "un";
                 const childStockUnit = item.child?.unit || "un";
+                const childMeta = availableProductsMap.get(item.childId);
+                const childHasRecipe = (childMeta?._count?.recipeItems ?? 0) > 0;
                 const hasConversion =
                   normalizeUnit(recipeUnit) !== normalizeUnit(childStockUnit);
                 let convertedDesc = "";
@@ -645,6 +668,19 @@ export default function ProductRecipe() {
                         )}
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                        {childHasRecipe && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/products/${item.childId}/recipe`);
+                            }}
+                            className="recipe-icon-btn"
+                            title={`Abrir sub-receita de ${item.child?.name}`}
+                          >
+                            <BookOpen size={15} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -773,11 +809,12 @@ export default function ProductRecipe() {
 
               {selectedChildProduct &&
                 normalizeUnit(selectedChildProduct.unit) === "un" &&
+                !selectedChildProduct.isPurchasable &&
                 (!selectedChildProduct.recipeYield ||
                   Number(selectedChildProduct.recipeYield) <= 0) && (
                   <div className="recipe-yield-warning-box">
                     <span>
-                      <strong>{selectedChildProduct.name}</strong> está em <code>un</code> sem peso definido. É uma massa medida em gramas?
+                      Usando <strong>{selectedChildProduct.name}</strong> em <code>un</code>. Só defina peso lá se for uma massa em lote dosada em gramas.
                     </span>
                     <button
                       type="button"
@@ -787,7 +824,7 @@ export default function ProductRecipe() {
                       }}
                       className="recipe-yield-warning-btn"
                     >
-                      Definir peso lá
+                      Definir peso
                     </button>
                   </div>
                 )}

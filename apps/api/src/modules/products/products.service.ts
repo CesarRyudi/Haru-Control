@@ -4,11 +4,10 @@ import { PrismaService } from "../../prisma/prisma.service";
 import {
   areProductUnitsCompatible,
   calculateRecursiveBomCost,
+  calculateRecursiveBomWeightGrams,
   convertProductQuantity,
-  convertQuantity,
   CostableProduct,
   getParentRecipeBatchFactor,
-  getUnitDimension,
   normalizeUnit,
 } from "@haru-control/utils";
 import { RecipeDetailsResponse } from "@haru-control/types";
@@ -305,32 +304,12 @@ export class ProductsService {
           hasZeroPriceIngredients: false,
         };
 
-    let totalWeightGrams = 0;
+    const totalWeightGrams = targetCostable
+      ? calculateRecursiveBomWeightGrams(targetCostable, productsMap)
+      : 0;
+
     const items = target.recipeItems.map((item) => {
       const itemUnit = item.unit || item.child.unit || "un";
-      if (getUnitDimension(itemUnit) === "mass") {
-        try {
-          totalWeightGrams += convertQuantity(Number(item.quantity), itemUnit, "g");
-        } catch {
-          // ignora se incompatível
-        }
-      } else if (
-        item.child.recipeYield != null &&
-        Number(item.child.recipeYield) > 0 &&
-        item.child.recipeYieldUnit &&
-        getUnitDimension(item.child.recipeYieldUnit) === "mass"
-      ) {
-        try {
-          const singleGrams = convertQuantity(
-            Number(item.child.recipeYield),
-            item.child.recipeYieldUnit,
-            "g"
-          );
-          totalWeightGrams += Number(item.quantity) * singleGrams;
-        } catch {
-          // ignora
-        }
-      }
 
       const childCostable = productsMap.get(item.childId);
       const childCostInfo = childCostable

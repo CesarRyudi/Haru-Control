@@ -489,6 +489,18 @@
   color: var(--haru-primary, #3469A6);
 }
 
+.prod-badge-prod {
+  background: #EFE7FA;
+  color: #5B21B6;
+}
+
+.product-price-recipe {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--haru-aqua-dark, #16838D);
+  margin: 4px 0 0;
+}
+
 .product-card-footer {
   margin-top: 10px;
   padding-top: 8px;
@@ -859,12 +871,12 @@
 }
 
 .recipe-yield-warning-box {
-  padding: 10px 12px;
-  background: var(--haru-honey-soft, #FFF3DB);
-  border: 1px solid rgba(252, 192, 108, 0.8);
+  padding: 9px 12px;
+  background: var(--haru-surface-2, #F4F8F9);
+  border: 1px solid var(--haru-border, #CAE5E6);
   border-radius: 10px;
-  font-size: 12.5px;
-  color: #854D0E;
+  font-size: 12px;
+  color: var(--haru-text-2, #5D4A40);
   margin-bottom: 14px;
   display: flex;
   justify-content: space-between;
@@ -873,12 +885,12 @@
 }
 
 .recipe-yield-warning-btn {
-  background: #B45309;
-  color: #FFFFFF;
-  border: none;
+  background: transparent;
+  color: var(--haru-primary, #3469A6);
+  border: 1px solid var(--haru-border, #CAE5E6);
   border-radius: 7px;
-  padding: 6px 10px;
-  font-size: 12px;
+  padding: 5px 9px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;

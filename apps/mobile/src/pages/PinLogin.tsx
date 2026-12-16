@@ -79,8 +79,16 @@ export default function PinLogin({ onSuccess }: PinLoginProps) {
       }
 
       onSuccess();
-    } catch (err) {
-      setError("PIN inválido");
+    } catch (err: unknown) {
+      const status =
+        typeof err === "object" && err !== null && "response" in err
+          ? (err as { response?: { status?: number } }).response?.status
+          : undefined;
+      if (status === 401) {
+        setError("PIN inválido");
+      } else {
+        setError("Erro de conexão com o servidor. Verifique sua internet e tente novamente.");
+      }
       setLoading(false);
     }
   };

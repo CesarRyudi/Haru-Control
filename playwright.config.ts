@@ -14,6 +14,9 @@ export default defineConfig({
     baseURL: process.env.BASE_URL || "http://localhost:4200",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
+    ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH
+      ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH } }
+      : {}),
   },
 
   projects: [

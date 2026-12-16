@@ -20,7 +20,7 @@ const COMMON_UNITS = [
   { value: "porção", label: "porção" },
 ];
 
-type ProductFilter = "all" | "sellable" | "purchasable" | "with_recipe" | "without_recipe";
+type ProductFilter = "all" | "sellable" | "production" | "purchasable" | "with_recipe" | "without_recipe";
 
 function getErrorMessage(error: unknown, fallback: string): string {
   if (typeof error === "object" && error !== null && "response" in error) {
@@ -398,6 +398,7 @@ export default function Products() {
       }
       const recipeCount = p._count?.recipeItems ?? 0;
       if (activeFilter === "sellable" && !p.isSellable) return;
+      if (activeFilter === "production" && (p.isSellable || p.isPurchasable)) return;
       if (activeFilter === "purchasable" && !p.isPurchasable) return;
       if (activeFilter === "with_recipe" && recipeCount === 0) return;
       if (activeFilter === "without_recipe" && recipeCount > 0) return;
@@ -467,6 +468,7 @@ export default function Products() {
   const renderProductCard = (product: Product) => {
     const yieldBadge = formatProductYieldBadge(product);
     const recipeCount = product._count?.recipeItems ?? 0;
+    const isIntermediate = !product.isSellable && !product.isPurchasable;
 
     return (
       <div
@@ -477,12 +479,19 @@ export default function Products() {
       >
         <div className="product-info">
           <h3>{product.name}</h3>
-          <p className="product-price">
-            {formatCurrency(product.price)}
-            <span className="product-unit-suffix">/ {product.unit || "un"}</span>
-          </p>
+          {isIntermediate && Number(product.price) === 0 && recipeCount > 0 ? (
+            <p className="product-price-recipe">
+              Custo via receita <span className="product-unit-suffix">· {product.unit || "un"}</span>
+            </p>
+          ) : (
+            <p className="product-price">
+              {formatCurrency(product.price)}
+              <span className="product-unit-suffix">/ {product.unit || "un"}</span>
+            </p>
+          )}
           <div className="product-badges">
             {product.isSellable && <span className="prod-badge prod-badge-sell">Venda</span>}
+            {isIntermediate && <span className="prod-badge prod-badge-prod">Produção</span>}
             {product.isPurchasable && <span className="prod-badge prod-badge-buy">Compra</span>}
             {yieldBadge && <span className="prod-badge prod-badge-yield">{yieldBadge}</span>}
           </div>
@@ -536,6 +545,7 @@ export default function Products() {
           {[
             { id: "all", label: "Todos" },
             { id: "sellable", label: "Venda" },
+            { id: "production", label: "Produção" },
             { id: "purchasable", label: "Insumos" },
             { id: "with_recipe", label: "Com Receita" },
             { id: "without_recipe", label: "Sem Receita" },
@@ -746,6 +756,9 @@ export default function Products() {
               )}
               <div className="form-group">
                 <label>Preço</label>
+                <p style={{ fontSize: "12px", color: "var(--haru-text-muted)", margin: "0 0 6px" }}>
+                  Para itens de produção interna (massas, recheios, cookies congelados), deixe R$ 0,00 — o CMV é calculado pela receita.
+                </p>
                 <NumberInput
                   step="any"
                   buttonStep={0.5}
@@ -759,7 +772,7 @@ export default function Products() {
               <div className="form-group">
                 <label>Peso / Volume por Unidade ou Rendimento da Receita (Opcional)</label>
                 <p style={{ fontSize: "12px", color: "var(--haru-text-muted)", margin: "0 0 8px" }}>
-                  Ex: Se 1 massa ({formData.unit || "un"}) pesa 1600g (ou 1 receita rende 20 un), informe abaixo para conversão automática.
+                  Use para receitas em lote (ex.: Massa Base em <strong>g</strong> com rendimento <strong>1600g</strong>, ou Brigadeiro <strong>450g</strong>). Para itens contados em unidade (bolinha congelada, cookie congelado ou pronto), deixe em 0.
                 </p>
                 <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: "10px", marginBottom: "12px" }}>
                   <NumberInput

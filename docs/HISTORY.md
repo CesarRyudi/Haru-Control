@@ -1030,3 +1030,35 @@
   - `npm run build`: compilação completa de `api` e `mobile` com sucesso.
 - **Documentação Atualizada:** [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).
 
+---
+
+### [2026-12-16] Refinamentos de UX para BOM em 4 Níveis, Peso Recursivo e Teste E2E Completo da Cadeia de Cookies
+
+- **Contexto:** Revisão ponta a ponta do cadastro e operação da cadeia produtiva em 4 níveis (Matérias-Primas ➔ Massa Base & Recheio Congelado ➔ Cookie Congelado ➔ Cookie Pronto), correção dos atritos de UX identificados, criação de teste E2E 100% via UI cobrindo o fluxo completo e inspeção visual manual em viewport mobile (`Pixel 7`).
+- **Implementações Realizadas:**
+  - **1. Peso Recursivo em Receitas Multi-Nível (`libs/utils/src/lib/unit-conversion.ts`, `ProductsService`, `ProductRecipe.tsx`):**
+    - Implementado `calculateRecursiveBomWeightGrams` (com proteção contra ciclos e cobertura em `unit-conversion.spec.ts`), somando gramaturas de sub-receitas em contagem (`un`) — ex.: `Cookie Pronto` ➔ `Cookie Congelado` (`65g` Massa + `1 un` Recheio Congelado [`25g` Nutella]) = `90g`.
+    - Integrado em `GET /products/:id/recipe/details` (`totalWeightGrams`) e exibido no card **Peso dos Itens** de `ProductRecipe.tsx`.
+  - **2. Refinamentos de UX para Itens de Produção (`Products.tsx`, `ProductRecipe.tsx`, `Stock.tsx`, `Products.css`, `Stock.css`):**
+    - Adicionado filtro rápido **`Produção`** (`!isSellable && !isPurchasable`) e badge dedicada **`Produção`** em `Products.tsx` e `Stock.tsx` (com quebra de linha nos chips no mobile).
+    - Cards de produtos intermediários com preço `R$ 0,00` e receita agora exibem **`Custo via receita`** em `Products.tsx`, e o modal de produto traz orientações claras para preço `R$ 0,00` e uso de `recipeYield` apenas em receitas de lote.
+    - Suavizada a dica de unidade `un` em `ProductRecipe.tsx` (ocultada para insumos compráveis e reformulada como nota neutra para não induzir cadastro de peso em itens unitários).
+  - **3. Correções de UX/Layout do QA Visual Mobile (`Stock.tsx`, `Stock.css`, `ProductRecipe.tsx`, `BakingSuggestionModal.tsx`, `PinLogin.tsx`):**
+    - **Barra de Ações do Estoque (2×2 no mobile):** `.stock-quick-actions-4` ajustado para `repeat(4, minmax(0, 1fr))` em telas maiores e grid `2×2` em `max-width: 480px`, eliminando o corte horizontal do botão `Perda` (`scrollWidth === clientWidth`).
+    - **Histórico de Estoque Agrupado por Lote (`batchId`):** Limite da consulta sem filtro elevado de `50` para `150` (com filtro: `60`) e consumos `MANUFACTURING_CONSUMPTION` agrupados dentro do card `MANUFACTURING_PRODUCTION` correspondente por `batchId` sob toggle colapsável (`N insumos consumidos ▾`), mantendo exibição individual ao filtrar por um insumo específico.
+    - **Card de Rendimento Condicional & Navegação para Sub-receitas (`ProductRecipe.tsx`):** Banner `"Peso / Rendimento da Receita"` agora aparece apenas quando há `recipeYield` customizado ou para intermediários sem ingredientes / em unidade de massa (`g`/`kg`), removendo redundância em cookies vendáveis; ingredientes que possuem receita própria ganharam botão `<BookOpen />` para abrir diretamente `/products/:childId/recipe`.
+    - **Limpeza de Redundâncias em Modais (`BakingSuggestionModal.tsx`, `Stock.tsx`):** Removido botão duplicado `"🔥 Fornar Sugestão"` do corpo do modal (mantendo apenas o botão fixo no rodapé com `.btn-baking-bake-all`) e deduplicada a exibição de rendimento `1600g (1600 g)` no modal de Produção do Estoque (`Rendimento (1600 g):` + badge `1 receita = 1600g`).
+    - **Feedback de Rede no Login (`PinLogin.tsx`):** Mensagem `"PIN inválido"` restrita a HTTP `401`; falhas de rede/servidor agora exibem `"Erro de conexão com o servidor. Verifique sua internet e tente novamente."`.
+  - **4. Suíte E2E da Cadeia de 4 Níveis (`e2e/specs/11-cookie-production-chain.spec.ts`, `playwright.config.ts`):**
+    - Novo teste Playwright 100% pela UI criando matérias-primas, massa base (`1600g`), recheio congelado (`25g` Nutella), cookie congelado (`65g` massa + `1 un` recheio) e cookie pronto (`1 un` congelado + embalagem), validando CMV/peso recursivos, ausência do banner redundante de rendimento, navegação direta de sub-receita, compras, produção sequencial com preview BOM, histórico agrupado por lote, saldos exatos no banco, venda no Kanban sem dupla baixa e estorno atômico.
+    - Suporte opcional à env `PLAYWRIGHT_EXECUTABLE_PATH` em `playwright.config.ts` para ambientes com Chromium pré-instalado.
+- **Validação & QA Manual:**
+  - `npm run lint`: 0 erros (0 warnings nos arquivos alterados).
+  - `npm test` (Jest): 6/6 suítes, **53/53 testes** aprovados.
+  - `npm run build`: 4/4 targets (`types`, `utils`, `api`, `mobile`) compilados com sucesso.
+  - `npm run test:e2e` (Playwright `Pixel 7`): **18/18 testes** aprovados.
+  - Revalidação visual pós-correção em mobile (`Pixel 7`, `412×915`) confirmando zero overflow horizontal na barra 2×2 do Estoque, histórico de lote agrupado e expansível, receita de cookie limpa com atalho de sub-receita e modal de Sugestão de Fornada com botão único.
+- **Documentação Atualizada:** [docs/TASKS.md](docs/TASKS.md) e [docs/HISTORY.md](docs/HISTORY.md).
+
+
+

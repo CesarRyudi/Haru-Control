@@ -592,3 +592,93 @@ export function calculateRecursiveBomCost(
   };
 }
 
+/**
+ * Calcula recursivamente o peso total em gramas de 1 execução da receita de um produto,
+ * somando itens em unidades de massa (g/kg/mg), itens com `recipeYield` em massa e,
+ * quando o filho está em contagem (`un`) sem `recipeYield`, descendo na sub-receita dele
+ * (ex.: Cookie Pronto -> Cookie Congelado -> 65g Massa Base + 1 un Recheio Congelado [25g Nutella] = 90g).
+ */
+export function calculateRecursiveBomWeightGrams(
+  product: CostableProduct,
+  productsMap?: Map<string, CostableProduct>,
+  visited: Set<string> = new Set()
+): number {
+  if (!product || visited.has(product.id)) {
+    return 0;
+  }
+
+  const resolvedProduct = productsMap?.get(product.id) || product;
+  const recipeItems = resolvedProduct.recipeItems || [];
+  if (recipeItems.length === 0) {
+    return 0;
+  }
+
+  const nextVisited = new Set(visited);
+  nextVisited.add(product.id);
+
+  let totalGrams = 0;
+
+  for (const item of recipeItems) {
+    const resolvedChildId = item.childId || item.child?.id;
+    const child = (resolvedChildId ? productsMap?.get(resolvedChildId) : undefined) || item.child;
+    if (!child) continue;
+
+    const itemQty = Number(item.quantity || 0);
+    if (itemQty <= 0) continue;
+
+    const itemUnit = item.unit || child.unit || 'un';
+
+    // 1. Item diretamente em unidade de massa (g, kg, mg, ton)
+    if (getUnitDimension(itemUnit) === 'mass') {
+      try {
+        totalGrams += convertQuantity(itemQty, itemUnit, 'g');
+      } catch {
+        // ignora se incompatível
+      }
+      continue;
+    }
+
+    // 2. Filho possui peso equivalente explícito em massa (ex.: 1 un Massa = 1600g)
+    if (
+      child.recipeYield != null &&
+      Number(child.recipeYield) > 0 &&
+      child.recipeYieldUnit &&
+      getUnitDimension(child.recipeYieldUnit) === 'mass'
+    ) {
+      try {
+        const singleGrams = convertQuantity(Number(child.recipeYield), child.recipeYieldUnit, 'g');
+        const qtyInStock = convertProductQuantity(itemQty, itemUnit, child);
+        const childStockDim = getUnitDimension(child.unit);
+        if (childStockDim === 'mass') {
+          totalGrams += convertQuantity(qtyInStock, child.unit || 'g', 'g');
+        } else {
+          totalGrams += qtyInStock * singleGrams;
+        }
+      } catch {
+        // ignora
+      }
+      continue;
+    }
+
+    // 3. Filho em contagem (un) com sub-receita (ex.: Recheio Congelado 25g, Cookie Congelado 90g)
+    const childRecipeItems = child.recipeItems || [];
+    if (childRecipeItems.length > 0) {
+      const childBatchWeight = calculateRecursiveBomWeightGrams(child, productsMap, nextVisited);
+      if (childBatchWeight > 0) {
+        const childBatchFactor = getParentRecipeBatchFactor(child);
+        const childUnitWeight = childBatchWeight / (childBatchFactor > 0 ? childBatchFactor : 1);
+        let qtyInStock = itemQty;
+        try {
+          qtyInStock = convertProductQuantity(itemQty, itemUnit, child);
+        } catch {
+          qtyInStock = itemQty;
+        }
+        totalGrams += childUnitWeight * qtyInStock;
+      }
+    }
+  }
+
+  return Math.round(totalGrams * 100) / 100;
+}
+
+

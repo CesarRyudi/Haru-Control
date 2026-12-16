@@ -21,6 +21,8 @@ import {
   RotateCcw,
   AlertTriangle,
   Layers,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import api from "../services/api";
 import BroadcastMenuModal from "../components/BroadcastMenuModal";
@@ -49,7 +51,7 @@ interface ProductRecipeItem {
   child: Product;
 }
 
-type StockQuickFilter = "all" | "negative" | "sellable" | "purchasable";
+type StockQuickFilter = "all" | "negative" | "sellable" | "production" | "purchasable";
 
 const LEDGER_TYPE_LABELS: Record<string, { label: string; badgeClass: string }> = {
   STOCK_IN: { label: "Entrada", badgeClass: "in" },
@@ -93,6 +95,7 @@ export default function Stock() {
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [reversingId, setReversingId] = useState<string | null>(null);
   const [historyFilterProductId, setHistoryFilterProductId] = useState("");
+  const [expandedHistoryBatches, setExpandedHistoryBatches] = useState<Set<string>>(new Set());
 
   const [searchTerm, setSearchTerm] = useState("");
   const [activeFilter, setActiveFilter] = useState<StockQuickFilter>("all");
@@ -140,7 +143,7 @@ export default function Stock() {
       setLoadingHistory(true);
       const res = await api.get<StockLedgerHistoryItem[]>("/stock/history", {
         params: {
-          limit: 50,
+          limit: filterProdId ? 60 : 150,
           ...(filterProdId ? { productId: filterProdId } : {}),
         },
       });
@@ -156,8 +159,21 @@ export default function Stock() {
   const handleOpenHistoryModal = (productId?: string) => {
     const prodFilter = productId || "";
     setHistoryFilterProductId(prodFilter);
+    setExpandedHistoryBatches(new Set());
     setIsHistoryModalOpen(true);
     loadLedgerHistory(prodFilter);
+  };
+
+  const toggleHistoryBatch = (batchId: string) => {
+    setExpandedHistoryBatches((prev) => {
+      const next = new Set(prev);
+      if (next.has(batchId)) {
+        next.delete(batchId);
+      } else {
+        next.add(batchId);
+      }
+      return next;
+    });
   };
 
   const handleReverseEntry = async (entry: StockLedgerHistoryItem) => {
@@ -292,6 +308,7 @@ export default function Stock() {
       }
       if (activeFilter === "negative" && sItem.currentStock >= 0) return;
       if (activeFilter === "sellable" && !p.isSellable) return;
+      if (activeFilter === "production" && (p.isSellable || p.isPurchasable)) return;
       if (activeFilter === "purchasable" && !p.isPurchasable) return;
 
       const entry = { product: p, stockItem: sItem };
@@ -597,6 +614,9 @@ export default function Stock() {
             {product.isSellable && (
               <span className="stock-pill stock-pill-sell">Venda</span>
             )}
+            {!product.isSellable && !product.isPurchasable && (
+              <span className="stock-pill stock-pill-prod">Produção</span>
+            )}
             {product.isPurchasable && (
               <span className="stock-pill stock-pill-buy">Compra</span>
             )}
@@ -682,6 +702,7 @@ export default function Stock() {
             { id: "all", label: "Todos" },
             { id: "negative", label: "Negativos" },
             { id: "sellable", label: "Venda" },
+            { id: "production", label: "Produção" },
             { id: "purchasable", label: "Insumos" },
           ].map((chip) => (
             <button
@@ -813,9 +834,11 @@ export default function Stock() {
               {modalType === "in" && hasSelectedYield && selectedYieldUnit && (
                 <div className="yield-preset-box">
                   <div className="yield-preset-header">
-                    <span className="yield-preset-title">Rendimento da Receita:</span>
+                    <span className="yield-preset-title">
+                      Rendimento ({selectedYieldVal} {selectedYieldUnit}):
+                    </span>
                     <span className="yield-preset-badge">
-                      {formatProductYieldBadge(selectedProduct)} ({selectedYieldVal} {selectedYieldUnit})
+                      {formatProductYieldBadge(selectedProduct)}
                     </span>
                   </div>
                   <div className="yield-preset-buttons">
@@ -1085,8 +1108,38 @@ export default function Stock() {
                 <p className="stock-history-empty">Carregando movimentações...</p>
               ) : ledgerHistory.length === 0 ? (
                 <p className="stock-history-empty">Nenhuma movimentação registrada.</p>
-              ) : (
-                ledgerHistory.map((entry) => {
+              ) : (() => {
+                // Agrupa consumos (MANUFACTURING_CONSUMPTION) sob o card da respectiva produção pelo batchId
+                const productionBatchIds = new Set<string>();
+                const consumptionsByBatch = new Map<string, StockLedgerHistoryItem[]>();
+
+                for (const item of ledgerHistory) {
+                  if (item.batchId && item.type === "MANUFACTURING_PRODUCTION") {
+                    productionBatchIds.add(item.batchId);
+                  }
+                }
+                for (const item of ledgerHistory) {
+                  if (
+                    item.batchId &&
+                    item.type === "MANUFACTURING_CONSUMPTION" &&
+                    productionBatchIds.has(item.batchId)
+                  ) {
+                    const list = consumptionsByBatch.get(item.batchId) || [];
+                    list.push(item);
+                    consumptionsByBatch.set(item.batchId, list);
+                  }
+                }
+
+                const visibleEntries = ledgerHistory.filter(
+                  (item) =>
+                    !(
+                      item.batchId &&
+                      item.type === "MANUFACTURING_CONSUMPTION" &&
+                      productionBatchIds.has(item.batchId)
+                    )
+                );
+
+                return visibleEntries.map((entry) => {
                   const meta = LEDGER_TYPE_LABELS[entry.type] || {
                     label: entry.type,
                     badgeClass: "adj",
@@ -1099,6 +1152,13 @@ export default function Stock() {
                     hour: "2-digit",
                     minute: "2-digit",
                   });
+                  const batchConsumptions =
+                    entry.batchId && entry.type === "MANUFACTURING_PRODUCTION"
+                      ? consumptionsByBatch.get(entry.batchId) || []
+                      : [];
+                  const isBatchExpanded = Boolean(
+                    entry.batchId && expandedHistoryBatches.has(entry.batchId)
+                  );
 
                   return (
                     <div
@@ -1118,6 +1178,39 @@ export default function Stock() {
                         <div className="stock-history-prod">{entry.productName}</div>
                         {entry.notes && (
                           <div className="stock-history-notes">{entry.notes}</div>
+                        )}
+                        {batchConsumptions.length > 0 && entry.batchId && (
+                          <>
+                            <button
+                              type="button"
+                              className="stock-history-batch-toggle"
+                              onClick={() => toggleHistoryBatch(entry.batchId!)}
+                            >
+                              <span>
+                                {batchConsumptions.length}{" "}
+                                {batchConsumptions.length === 1
+                                  ? "insumo consumido"
+                                  : "insumos consumidos"}
+                              </span>
+                              {isBatchExpanded ? (
+                                <ChevronUp size={13} />
+                              ) : (
+                                <ChevronDown size={13} />
+                              )}
+                            </button>
+                            {isBatchExpanded && (
+                              <ul className="stock-history-batch-list">
+                                {batchConsumptions.map((c) => (
+                                  <li key={c.id} className="stock-history-batch-item">
+                                    <span>{c.productName}</span>
+                                    <strong>
+                                      {Number(c.quantity.toFixed(4))} {c.productUnit}
+                                    </strong>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </>
                         )}
                       </div>
                       <div className="stock-history-right">
@@ -1139,8 +1232,8 @@ export default function Stock() {
                       </div>
                     </div>
                   );
-                })
-              )}
+                });
+              })()}
             </div>
           </div>
         </div>
